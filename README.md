@@ -1,3 +1,5 @@
+> **Licensing update (31 October 2026):** The current policy requires prior written permission for reuse and a separate agreement for AI training. See [LICENSE](LICENSE). Earlier grants remain valid for previously licensed material; [LICENSE.previous](LICENSE.previous) preserves those terms. Any older license descriptions below describe the previous policy. Contact [ei@nsisong.com](mailto:ei@nsisong.com).
+
 # Quant Research Platform
 
 I intend to build a quant research and backtesting platform using Python, Haskell, and TypeScript together. The idea is to code daily, growing the platform piece by piece until it becomes a solid project for quants.
