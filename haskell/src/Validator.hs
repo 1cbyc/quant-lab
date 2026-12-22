@@ -19,6 +19,7 @@ import Data.List (foldl')
 import qualified Data.HashMap.Strict as HashMap
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isNothing)
+import Data.Scientific (Scientific, toRealFloat)
 import Data.Time (LocalTime, defaultTimeLocale, parseTimeM)
 import qualified Data.Vector as V
 
@@ -28,14 +29,14 @@ data Trade = Trade
   , signalTimestamp :: !(Maybe String)
   , timestamp       :: !String
   , price           :: !Double
-  , quantity        :: !Int
+  , quantity        :: !Scientific
   , side            :: !String
   , fee             :: !(Maybe Double)
   } deriving (Eq, Show)
 
 data Portfolio = Portfolio
   { cash      :: !Double
-  , positions :: !(Map.Map String Int)
+  , positions :: !(Map.Map String Scientific)
   } deriving (Eq, Show)
 
 data RiskConfig = RiskConfig
@@ -139,7 +140,7 @@ checkRisk :: RiskConfig -> Portfolio -> Trade -> [String]
 checkRisk config portfolio trade
   | side trade == "BUY" = concat
       [ [ "position size too large"
-        | fromIntegral (held + quantity trade) * price trade > maxPositionValue config ]
+        | toRealFloat (held + quantity trade) * price trade > maxPositionValue config ]
       , [ "insufficient cash for buy"
         | tradeValue trade + tradeFee trade > cash portfolio ]
       ]
@@ -153,7 +154,7 @@ checkRisk config portfolio trade
 
 applyTrade :: Trade -> Portfolio -> Portfolio
 applyTrade trade portfolio = Portfolio
-  { cash = cash portfolio - fromIntegral change * price trade - tradeFee trade
+  { cash = cash portfolio - toRealFloat change * price trade - tradeFee trade
   , positions = Map.filter (/= 0)
       (Map.insertWith (+) (symbol trade) change (positions portfolio))
   }
@@ -161,7 +162,7 @@ applyTrade trade portfolio = Portfolio
     change = if side trade == "BUY" then quantity trade else negate (quantity trade)
 
 tradeValue :: Trade -> Double
-tradeValue trade = fromIntegral (quantity trade) * price trade
+tradeValue trade = toRealFloat (quantity trade) * price trade
 
 tradeFee :: Trade -> Double
 tradeFee = fromMaybe 0 . fee

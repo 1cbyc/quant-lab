@@ -18,6 +18,10 @@ export function formatDay(timestamp: string): string {
   return day.format(new Date(`${timestamp}Z`));
 }
 
+export function formatQuantity(value: number): string {
+  return value.toLocaleString('en-US', { maximumFractionDigits: 6 });
+}
+
 export function formatTime(timestamp: string): string {
-  return `${formatDay(timestamp)}, ${timestamp.slice(11, 16)}`;
+  return `${formatDay(timestamp)} ${timestamp.slice(0, 4)}, ${timestamp.slice(11, 16)}`;
 }

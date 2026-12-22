@@ -1,0 +1,81 @@
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+from market_data import load_hourly_prices
+
+NOW = datetime(2025, 3, 1, 12, 34, tzinfo=timezone.utc)
+
+
+class FakeExchange:
+    def __init__(self, skip=(), bad=None):
+        self.skip = set(skip)
+        self.bad = bad or {}
+        self.requests = []
+
+    def __call__(self, url):
+        query = parse_qs(urlparse(url).query)
+        start, end = (
+            datetime.fromisoformat(query[key][0]).replace(tzinfo=timezone.utc)
+            for key in ("start", "end")
+        )
+        count = int((end - start) / timedelta(hours=1)) + 1
+        assert count <= 300
+        self.requests.append(count)
+        stamps = [start + timedelta(hours=i) for i in range(count)]
+        return [
+            self.bad.get(s, [int(s.timestamp()), 90, 110, 100, 105, 1.5])
+            for s in reversed(stamps)
+            if s not in self.skip
+        ]
+
+
+def test_downloads_pages_in_time_order_and_skips_the_unfinished_hour(tmp_path):
+    exchange = FakeExchange()
+    prices, missing = load_hourly_prices("BTC-USD", 30, tmp_path, NOW, exchange)
+    assert exchange.requests == [300, 300, 120]
+    assert len(prices) == 720 and missing == 0
+    assert prices["timestamp"].is_monotonic_increasing
+    assert prices["timestamp"].iloc[-1] == datetime(2025, 3, 1, 11)
+    assert prices.iloc[0][["open", "price"]].tolist() == [100, 105]
+
+
+def test_only_new_hours_are_downloaded_again(tmp_path):
+    load_hourly_prices("BTC-USD", 30, tmp_path, NOW, FakeExchange())
+    again = FakeExchange()
+    load_hourly_prices("BTC-USD", 30, tmp_path, NOW, again)
+    assert again.requests == []
+    later = FakeExchange()
+    prices, _ = load_hourly_prices(
+        "BTC-USD", 30, tmp_path, NOW + timedelta(hours=5), later
+    )
+    assert later.requests == [5]
+    assert len(prices) == 720
+
+
+def test_a_longer_history_is_downloaded_in_full(tmp_path):
+    load_hourly_prices("BTC-USD", 2, tmp_path, NOW, FakeExchange())
+    prices, _ = load_hourly_prices("BTC-USD", 10, tmp_path, NOW, FakeExchange())
+    assert len(prices) == 240
+
+
+def test_small_gaps_are_reported_and_large_gaps_are_rejected(tmp_path):
+    hours = [datetime(2025, 2, 20, h, tzinfo=timezone.utc) for h in range(12)]
+    _, missing = load_hourly_prices(
+        "BTC-USD", 30, tmp_path / "a", NOW, FakeExchange(skip=hours[:3])
+    )
+    assert missing == 3
+    with pytest.raises(ValueError, match="missing 12"):
+        load_hourly_prices(
+            "BTC-USD", 30, tmp_path / "b", NOW, FakeExchange(skip=hours)
+        )
+
+
+@pytest.mark.parametrize("values", [[90, 110, 0, 105], [90, 110, 100, 120]])
+def test_bad_bars_are_rejected_and_not_cached(tmp_path, values):
+    stamp = datetime(2025, 2, 28, tzinfo=timezone.utc)
+    exchange = FakeExchange(bad={stamp: [int(stamp.timestamp()), *values, 1]})
+    with pytest.raises(ValueError):
+        load_hourly_prices("BTC-USD", 5, tmp_path, NOW, exchange)
+    assert not list(tmp_path.iterdir())

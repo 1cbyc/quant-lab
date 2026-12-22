@@ -36,7 +36,10 @@ export default function Home(props: InferGetServerSidePropsType<typeof getServer
         {props.status === 'ready' ? (
           <>
             <p className="mt-1 text-muted">
-              SMA crossover on {props.backtest.metrics.symbol}, using simulated prices
+              SMA crossover on {props.backtest.metrics.symbol}, using{' '}
+              {props.backtest.metrics.source === 'coinbase'
+                ? 'hourly prices from Coinbase'
+                : 'simulated prices'}
             </p>
             <div className="mt-8 space-y-12">
               <PortfolioMetrics metrics={props.backtest.metrics} />

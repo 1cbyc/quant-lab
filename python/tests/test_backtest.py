@@ -139,3 +139,21 @@ def test_run_strategy_writes_outputs_and_clears_the_old_validation(tmp_path):
     assert len(pd.read_csv(trades_file)) == metrics.trade_count
     assert json.loads((tmp_path / "metrics.json").read_text())["symbol"] == "AAPL"
     assert len(pd.read_csv(tmp_path / "equity.csv")) == 720
+
+
+def test_fills_at_the_open_when_there_is_one():
+    prices = bars([100, 125], [1, 0]).assign(open=[90.0, 110.0])
+    assert run_backtest(prices, FREE).trades.iloc[0]["price"] == 110
+
+
+def test_fractional_units_are_bought_when_allowed():
+    config = BacktestConfig(
+        initial_capital=1_000,
+        max_trade_value=1_000,
+        fee_rate=0,
+        slippage_rate=0,
+        lots_per_unit=1_000,
+    )
+    result = run_backtest(bars([4_000, 4_000, 5_000], [1, 0, 0]), config)
+    assert result.trades.iloc[0]["quantity"] == 0.25
+    assert result.metrics.final_equity == 1_250

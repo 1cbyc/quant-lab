@@ -12,7 +12,14 @@ def generate_price_data(symbol, days=30, initial_price=100, seed=42, end=None):
     for change in returns[1:]:
         prices.append(max(prices[-1] * (1 + change), 1.0))
 
-    return pd.DataFrame({"timestamp": dates, "symbol": symbol, "price": prices})
+    return pd.DataFrame(
+        {
+            "timestamp": dates,
+            "symbol": symbol,
+            "open": [prices[0], *prices[:-1]],
+            "price": prices,
+        }
+    )
 
 
 def calculate_sma(prices, window):

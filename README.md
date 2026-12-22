@@ -28,15 +28,17 @@ You need Python 3.11+, Node 22.18+, and GHC with Cabal ([GHCup](https://www.hask
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
-./run.sh
+./run.sh crypto
 cd typescript && npm install && npm run dev
 ```
 
-`run.sh` backtests an SMA crossover on simulated prices, then has the Haskell validator check every trade. It stops with an error if any trade breaks a rule. The dashboard at http://localhost:3000 shows the result.
+`./run.sh crypto` backtests an SMA crossover on a year of real hourly BTC-USD prices from Coinbase. Add `--product ETH-USD` or `--days 90` to change that. Prices are kept in `python/data/prices`, so later runs only download new hours. Plain `./run.sh` uses simulated prices and needs no network.
+
+Either way, has the Haskell validator check every trade. It stops with an error if any trade breaks a rule. The dashboard at http://localhost:3000 shows the result.
 
 **What the backtest assumes**
 - A signal is filled at the next bar's price, never the bar that produced it.
-- Every fill pays a 0.1% fee and 0.05% slippage.
+- Every fill pays a 0.1% fee and 0.05% slippage. Real fees depend on the exchange and account.
 - A position can be at most $5,000 when bought, from $10,000 of starting cash.
 - Buy and hold is measured with the same limits and entry costs.
 
