@@ -103,6 +103,9 @@ def load_hourly_prices(product, days, cache_dir, now=None, get=fetch_json):
     missing = check_candles(selected, start, end)
 
     if needed:
+        saved_from = min(start, candles["timestamp"].min())
+        saved_to = max(end, candles["timestamp"].max() + HOUR)
+        check_candles(candles, saved_from, saved_to)
         cache_dir.mkdir(parents=True, exist_ok=True)
         partial = cache.with_suffix(".tmp")
         candles.to_csv(partial, index=False)

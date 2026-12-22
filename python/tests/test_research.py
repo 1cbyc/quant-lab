@@ -3,6 +3,7 @@ import math
 import pandas as pd
 import pytest
 
+import research
 from backtest import BacktestConfig
 from research import CANDIDATES, walk_forward
 from strategies.positions import (
@@ -68,6 +69,25 @@ def test_settings_are_chosen_from_training_prices_only():
     ]
     assert original.periods[0] == altered.periods[0]
     assert original.periods[1]["return"] != altered.periods[1]["return"]
+
+
+def test_settings_never_see_the_prices_they_are_scored_on(monkeypatch):
+    seen = []
+    score = research.training_score
+
+    def record(prices, position, config):
+        seen.append((prices["timestamp"].min(), prices["timestamp"].max()))
+        return score(prices, position, config)
+
+    monkeypatch.setattr(research, "training_score", record)
+    outcome = walk_forward(two_regimes(), "sma", BacktestConfig(), 20, 10, FAST)
+    hour = pd.Timedelta(hours=1)
+    expected = [
+        (start - pd.Timedelta(days=20), start - hour)
+        for start in (pd.Timestamp(period["start"]) for period in outcome.periods)
+        for _ in FAST["sma"][1]
+    ]
+    assert seen == expected
 
 
 FAST = {"sma": (sma_position, [(2, 6), (4, 24)])}

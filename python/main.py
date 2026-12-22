@@ -2,12 +2,13 @@ import argparse
 import csv
 import json
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from backtest import BacktestConfig, run_backtest
 from market_data import load_hourly_prices
-from research import CANDIDATES, walk_forward
+from research import CANDIDATES, TEST_DAYS, TRAIN_DAYS, walk_forward
 from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -60,8 +61,10 @@ def run_strategy(symbol="AAPL", output_dir=DATA_DIR):
 
 
 def load_crypto(product, days, output_dir, until=None):
+    now = datetime.now(timezone.utc)
+    end = min(until + timedelta(days=1), now) if until else now
     prices, missing = load_hourly_prices(
-        product, days, output_dir / "prices", now=until
+        product, days, output_dir / "prices", now=end
     )
     print(f"{len(prices)} hourly {product} prices from coinbase, {missing} hours missing")
     return prices
@@ -102,6 +105,12 @@ def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
     )
 
 
+def product_name(text):
+    if not re.fullmatch(r"[A-Z0-9]+-[A-Z0-9]+", text):
+        raise argparse.ArgumentTypeError("use a market name such as BTC-USD")
+    return text
+
+
 def utc_day(text):
     return datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=timezone.utc)
 
@@ -112,14 +121,14 @@ def main():
     commands.add_parser("random", help="write dummy trades (default)")
     commands.add_parser("strategy", help="sma crossover on simulated prices")
     crypto = commands.add_parser("crypto", help="sma crossover on real hourly prices")
-    crypto.add_argument("--product", default="BTC-USD")
+    crypto.add_argument("--product", type=product_name, default="BTC-USD")
     crypto.add_argument("--days", type=int, default=365)
     research = commands.add_parser(
         "research", help="compare slower strategies on prices they were not tuned on"
     )
-    research.add_argument("--product", default="BTC-USD")
+    research.add_argument("--product", type=product_name, default="BTC-USD")
     research.add_argument("--days", type=int, default=1460)
-    research.add_argument("--until", type=utc_day, help="last day, such as 2022-12-22")
+    research.add_argument("--until", type=utc_day, help="last day to include, such as 2022-12-21")
     args = parser.parse_args()
 
     if args.command == "strategy":
@@ -129,6 +138,8 @@ def main():
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
     elif args.command == "research":
+        if args.days < TRAIN_DAYS + TEST_DAYS:
+            parser.error(f"--days must be at least {TRAIN_DAYS + TEST_DAYS}")
         run_research(args.product, args.days, args.until)
         return
     else:

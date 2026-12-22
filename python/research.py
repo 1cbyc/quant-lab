@@ -11,6 +11,8 @@ from strategies.positions import (
 )
 
 SLOW_WINDOWS = [(24, 120), (48, 240), (72, 480), (120, 720), (240, 1200)]
+TRAIN_DAYS = 365
+TEST_DAYS = 90
 CANDIDATES = {
     "sma": (sma_position, SLOW_WINDOWS),
     "ema": (ema_position, SLOW_WINDOWS),
@@ -44,7 +46,12 @@ def training_score(prices, position, config):
 
 
 def walk_forward(
-    prices, name, config=BacktestConfig(), train_days=365, test_days=90, candidates=None
+    prices,
+    name,
+    config=BacktestConfig(),
+    train_days=TRAIN_DAYS,
+    test_days=TEST_DAYS,
+    candidates=None,
 ):
     position_for, settings = (candidates or CANDIDATES)[name]
     positions = {

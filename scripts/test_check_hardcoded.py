@@ -13,6 +13,8 @@ PAGE = "typescript/src/pages/index.tsx"
         ("python/main.py", "final_equity: float = 12_500"),
         ("python/main.py", '    "max_drawdown": -0.05,'),
         ("python/main.py", 'print(f"{name:10}", dict(total_return=0.42))'),
+        ("python/main.py", 'print(f"{name:/Users/someone/file}")'),
+        ("python/main.py", "print({name:'ghp_" + "a" * 36 + "'})"),
         ("haskell/Main.hs", "finalCash = 4388.99"),
         (PAGE, "const metrics = { totalReturn: 0.42 };"),
         (PAGE, "<dd>$12,480.50</dd>"),
