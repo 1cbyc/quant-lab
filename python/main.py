@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import random
+from dataclasses import asdict
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from backtest import BacktestConfig, run_backtest
 from market_data import load_hourly_prices
 from research import CANDIDATES, TEST_DAYS, TRAIN_DAYS, walk_forward
+from risk import compare_at_same_risk
 from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -87,7 +89,12 @@ def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
     for name in CANDIDATES:
         outcome = walk_forward(prices, name, CRYPTO)
         outcome.result.trades.to_csv(folder / f"{name}.csv", index=False)
-        report[name] = {**outcome.result.metrics_dict(), "periods": outcome.periods}
+        same_risk = compare_at_same_risk(outcome.result.equity, CRYPTO)
+        report[name] = {
+            **outcome.result.metrics_dict(),
+            "same_risk": asdict(same_risk),
+            "periods": outcome.periods,
+        }
         metrics = outcome.result.metrics
         wins = sum(
             period["return"] > period["benchmark_return"] for period in outcome.periods
@@ -99,6 +106,14 @@ def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
             f"  drawdown {metrics.max_drawdown:8.2%}  sharpe {sharpe:>5}"
             f"  trades {metrics.trade_count:4}  fees ${metrics.total_fees:,.0f}"
             f"  beat it in {wins} of {len(outcome.periods)} periods"
+        )
+        print(
+            f"{'at equal risk':15} profit ${same_risk.strategy_profit:,.0f}"
+            f"  holding ${same_risk.holding_profit:,.0f}"
+            f"  largest fall ${same_risk.strategy_drawdown:,.0f}"
+            f"  holding ${same_risk.holding_drawdown:,.0f}"
+            f"  difference ${same_risk.difference_low:,.0f}"
+            f" to ${same_risk.difference_high:,.0f} in 90% of reshuffles"
         )
     (folder / "report.json").write_text(
         json.dumps(report, indent=2, allow_nan=False) + "\n"
