@@ -11,6 +11,7 @@ class BacktestConfig:
     fee_rate: float = 0.001
     slippage_rate: float = 0.0005
     periods_per_year: int = 24 * 365
+    lots_per_unit: int = 1
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class BacktestMetrics:
     initial_capital: float
     final_equity: float
     final_cash: float
-    open_quantity: int
+    open_quantity: float
     total_return: float
     benchmark_return: float
     max_drawdown: float
@@ -50,10 +51,14 @@ TRADE_COLUMNS = [
 ]
 
 
-def affordable_quantity(cash, price, config):
+def affordable_lots(cash, price, config):
     by_cash = cash / (price * (1 + config.fee_rate))
     by_limit = config.max_trade_value / price
-    return max(int(min(by_cash, by_limit)), 0)
+    return max(int(min(by_cash, by_limit) * config.lots_per_unit), 0)
+
+
+def units(lots, config):
+    return lots / config.lots_per_unit
 
 
 def max_drawdown(equity):
@@ -68,11 +73,11 @@ def sharpe_ratio(equity, periods_per_year):
     return float(returns.mean() / deviation * math.sqrt(periods_per_year))
 
 
-def benchmark_equity(prices, config):
-    entry = prices.iloc[0] * (1 + config.slippage_rate)
-    quantity = affordable_quantity(config.initial_capital, entry, config)
+def benchmark_equity(signals, config):
+    entry = signals["open"].iloc[0] * (1 + config.slippage_rate)
+    quantity = units(affordable_lots(config.initial_capital, entry, config), config)
     cash = config.initial_capital - quantity * entry * (1 + config.fee_rate)
-    return cash + quantity * prices
+    return cash + quantity * signals["price"]
 
 
 def run_backtest(signals, config=BacktestConfig()):
@@ -87,12 +92,15 @@ def run_backtest(signals, config=BacktestConfig()):
         and signals["timestamp"].is_unique
     ):
         raise ValueError("prices must be in time order without repeated timestamps")
-    if not ((signals["price"] > 0) & (signals["price"] < math.inf)).all():
+    if "open" not in signals:
+        signals = signals.assign(open=signals["price"])
+    prices = signals[["open", "price"]]
+    if not ((prices > 0) & (prices < math.inf)).all(axis=None):
         raise ValueError("prices must be positive and finite")
 
     symbol = signals["symbol"].iloc[0]
     cash = config.initial_capital
-    quantity = 0
+    lots = 0
     total_fees = 0.0
     trades = []
     equity = []
@@ -101,17 +109,18 @@ def run_backtest(signals, config=BacktestConfig()):
 
     for bar in signals.itertuples(index=False):
         order = 0
-        if pending_signal == 1 and quantity == 0:
-            fill = bar.price * (1 + config.slippage_rate)
-            order = affordable_quantity(cash, fill, config)
-        elif pending_signal == -1 and quantity > 0:
-            fill = bar.price * (1 - config.slippage_rate)
-            order = -quantity
+        if pending_signal == 1 and lots == 0:
+            fill = bar.open * (1 + config.slippage_rate)
+            order = affordable_lots(cash, fill, config)
+        elif pending_signal == -1 and lots > 0:
+            fill = bar.open * (1 - config.slippage_rate)
+            order = -lots
 
         if order != 0:
-            fee = abs(order) * fill * config.fee_rate
-            cash -= order * fill + fee
-            quantity += order
+            traded = units(abs(order), config)
+            fee = traded * fill * config.fee_rate
+            cash -= math.copysign(traded, order) * fill + fee
+            lots += order
             total_fees += fee
             trades.append(
                 {
@@ -120,13 +129,13 @@ def run_backtest(signals, config=BacktestConfig()):
                     "signal_timestamp": pending_timestamp.isoformat(),
                     "timestamp": bar.timestamp.isoformat(),
                     "price": fill,
-                    "quantity": abs(order),
+                    "quantity": traded,
                     "side": "BUY" if order > 0 else "SELL",
                     "fee": fee,
                 }
             )
 
-        equity.append(cash + quantity * bar.price)
+        equity.append(cash + units(lots, config) * bar.price)
         pending_signal = bar.signal
         pending_timestamp = bar.timestamp
 
@@ -135,7 +144,7 @@ def run_backtest(signals, config=BacktestConfig()):
             "timestamp": [stamp.isoformat() for stamp in signals["timestamp"]],
             "price": signals["price"].to_numpy(),
             "equity": equity,
-            "benchmark": benchmark_equity(signals["price"], config).to_numpy(),
+            "benchmark": benchmark_equity(signals, config).to_numpy(),
         }
     )
     metrics = BacktestMetrics(
@@ -143,7 +152,7 @@ def run_backtest(signals, config=BacktestConfig()):
         initial_capital=config.initial_capital,
         final_equity=float(equity[-1]),
         final_cash=float(cash),
-        open_quantity=int(quantity),
+        open_quantity=units(lots, config),
         total_return=float(equity[-1] / config.initial_capital - 1),
         benchmark_return=float(
             curve["benchmark"].iloc[-1] / config.initial_capital - 1

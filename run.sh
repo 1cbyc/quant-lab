@@ -12,7 +12,8 @@ if ! command -v cabal >/dev/null 2>&1; then
   exit 1
 fi
 
-"$python" "$root/python/main.py" strategy
+[ $# -gt 0 ] || set -- strategy
+"$python" "$root/python/main.py" "$@"
 cd "$root/haskell"
 cabal run -v1 validator -- "$root/python/data/strategy_trades.csv" "$root/python/data/validation.csv"
 echo "open the dashboard with: cd typescript && npm run dev"
