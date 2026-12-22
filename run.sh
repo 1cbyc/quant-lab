@@ -7,6 +7,10 @@ if [ -z "${PYTHON:-}" ] && [ -x "$root/.venv/bin/python" ]; then
   python="$root/.venv/bin/python"
 fi
 
+if [ "${1:-}" = findings ]; then
+  exec "$python" "$root/python/main.py" "$@"
+fi
+
 if ! command -v cabal >/dev/null 2>&1; then
   echo "cabal is not installed, see the setup section of README.md" >&2
   exit 1

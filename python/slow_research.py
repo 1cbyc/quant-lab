@@ -4,6 +4,7 @@ import pandas as pd
 from backtest import run_backtest
 from markets import DAILY_CANDIDATES, MARKETS
 from research import walk_forward
+from risk import largest_fall
 from strategies.positions import to_signals
 from strategies.slow_rules import SLOW_RULES, month_ends
 from timing import chance_of_luck, leads, reshuffled_leads, timed_profit
@@ -46,7 +47,7 @@ def score_market(prices, config, history_months=HISTORY_MONTHS):
         wanted = position.shift(fill_value=False)[rows].to_numpy()
         for view, (first, last, cost) in views.items():
             profits[view][name] = timed_profit(first, last, wanted, cost)
-        if name in SLOW_RULES:
+        if name != "holding":
             signals = to_signals(position[rows])
             plain[name] = run_backtest(scored.assign(signal=signals), config)
     return {
@@ -80,6 +81,12 @@ def judge(tested, samples=10_000):
     average = lead.mean(axis=0)
     draws = reshuffled_leads(cube, holding, samples=samples)
     low, high = np.quantile(draws, [0.05, 0.95], axis=0)
+    falls = np.array(
+        [
+            [largest_fall(tested[symbol]["normal"][name]) for name in [*rules, "holding"]]
+            for symbol in symbols
+        ]
+    )
     middle = len(days) // 2
     halves = [
         np.nanmean(leads(cube[part], holding[part]), axis=0)
@@ -94,6 +101,7 @@ def judge(tested, samples=10_000):
     for column, rule in enumerate(rules):
         table[rule] = {
             "ahead": int((lead[:, column] > 0).sum()),
+            "smaller_fall": int((falls[:, column] < falls[:, -1]).sum()),
             "lead": float(average[column]),
             "low": float(low[column]),
             "high": float(high[column]),

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from backtest import BacktestConfig, run_backtest
 from daily_prices import add_cash, load_cash_growth, load_daily_prices
+from findings import write_findings
 from market_data import load_hourly_prices
 from markets import DAILY_CANDIDATES, MARKETS, compare_markets, daily_profit
 from research import CANDIDATES, TEST_DAYS, TRAIN_DAYS, walk_forward
@@ -18,6 +19,7 @@ from slow_research import judge, score_market, weekday_bars
 from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
+FINDINGS = Path(__file__).resolve().parent.parent / "results" / "findings.json"
 CRYPTO = BacktestConfig(lots_per_unit=1_000_000)
 COINS = ["BTC-USD", "ETH-USD"]
 COINS_START = datetime(2017, 1, 3)
@@ -244,6 +246,7 @@ def main():
     for name, about in [
         ("markets", "daily sma and ema on 55 stock, bond, commodity and other funds"),
         ("slow", "rules over months and years on the same funds, bitcoin and ethereum"),
+        ("findings", "collect the saved reports into the file the dashboard shows"),
     ]:
         command = commands.add_parser(name, help=about)
         command.add_argument(
@@ -260,9 +263,15 @@ def main():
         if args.days < 2:
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
-    elif args.command in ("markets", "slow"):
+    elif args.command in ("markets", "slow", "findings"):
         if args.until >= today:
             parser.error("--until must be a day that has finished")
+        if args.command == "findings":
+            written = write_findings(
+                DATA_DIR / "research", FINDINGS, COINS, args.until, CRYPTO
+            )
+            print(f"findings written to {written}")
+            return
         run = run_markets if args.command == "markets" else run_slow
         run(args.until.replace(tzinfo=None))
         return
