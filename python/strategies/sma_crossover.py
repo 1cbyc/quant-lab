@@ -3,7 +3,8 @@ import pandas as pd
 
 
 def generate_price_data(symbol, days=30, initial_price=100, seed=42, end=None):
-    end = pd.Timestamp.now().floor("h") if end is None else pd.Timestamp(end)
+    if end is None:
+        end = pd.Timestamp.now("UTC").tz_localize(None).floor("h")
     dates = pd.date_range(end=end, periods=days * 24, freq="h")
     returns = np.random.RandomState(seed).normal(0, 0.02, len(dates))
 

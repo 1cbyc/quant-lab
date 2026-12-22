@@ -2,7 +2,7 @@ import argparse
 import csv
 import json
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from backtest import run_backtest
@@ -13,7 +13,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 def generate_trade_data(num_trades=100, output_dir=DATA_DIR):
     symbols = ["AAPL", "TSLA", "MSFT", "BTC-USD"]
-    base_date = datetime.now() - timedelta(days=30)
+    base_date = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=30)
     rows = [
         {
             "id": i + 1,

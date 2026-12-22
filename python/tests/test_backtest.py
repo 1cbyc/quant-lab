@@ -109,6 +109,13 @@ def test_signals_do_not_change_when_later_prices_are_added():
     assert full.iloc[:300].tolist() == partial.tolist()
 
 
+def test_simulated_prices_end_at_the_current_utc_hour():
+    before = pd.Timestamp.now("UTC").tz_localize(None).floor("h")
+    last = generate_price_data("TEST", days=1)["timestamp"].iloc[-1]
+    after = pd.Timestamp.now("UTC").tz_localize(None).floor("h")
+    assert before <= last <= after
+
+
 def test_strategy_keeps_buys_within_the_trade_limit():
     result = run_backtest(sma_crossover_strategy(generate_price_data("TEST")))
     buys = result.trades[result.trades["side"] == "BUY"]
