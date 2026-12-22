@@ -25,7 +25,10 @@ test('reads the published findings', () => {
 test('rejects findings with missing or uneven parts', () => {
   assert.throws(() => parseFindings(changed('"lead":', '"other":')), /lead/);
   assert.throws(() => parseFindings(changed('"span":"days"', '"span":"hours"')), /span/);
-  assert.throws(() => parseFindings(changed(/"last_day":"[^"]+"/, '"last_day":"2025-13-01"')), /last_day/);
+  for (const day of ['2025-13-01', '2025-02-29', 'soon']) {
+    assert.throws(() => parseFindings(changed(/"last_day":"[^"]+"/, `"last_day":"${day}"`)), /last_day/);
+  }
+  assert.throws(() => parseFindings(changed('["SPY",', '[null,')), /without a name/);
   assert.throws(() => parseFindings(changed(/"hourly":\[.*\]/, '"hourly":[]')), /hourly/);
   assert.throws(() => parseFindings(changed('"SPY":', '"OTHER":')), /same markets/);
 });

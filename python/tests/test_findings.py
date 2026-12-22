@@ -7,6 +7,7 @@ import pytest
 
 from backtest import BacktestConfig
 from findings import LABELS, SPANS, build_findings, write_findings
+from main import COINS
 from markets import MARKETS
 from strategies.slow_rules import SLOW_RULES
 
@@ -75,7 +76,7 @@ def test_findings_come_from_the_reports():
     found = build_findings(
         slow, [("2022-12-21", hourly_report("BTC-USD"))], "2025-01-31", BacktestConfig()
     )
-    for shown, rule in zip(found["funds"]["rules"], RULES):
+    for shown, rule in zip(found["funds"]["rules"], RULES, strict=True):
         assert shown["lead"] == pytest.approx(slow["funds"]["rules"][rule]["lead"], abs=1e-6)
         assert shown["typical_return"] == 27
     assert found["funds"]["holding_return"] == 54
@@ -96,14 +97,36 @@ def test_a_missing_report_changes_nothing(tmp_path):
     assert target.read_text() == "kept"
 
 
+def test_asking_for_the_older_period_lists_each_hourly_test_once(tmp_path):
+    for coin in COINS:
+        folder = tmp_path / f"{coin}-until-2022-12-21"
+        folder.mkdir()
+        (folder / "report.json").write_text(json.dumps(hourly_report(coin)))
+    slow = tmp_path / "slow-until-2022-12-21"
+    slow.mkdir()
+    (slow / "report.json").write_text(json.dumps(slow_report()))
+    target = write_findings(
+        tmp_path, tmp_path / "out.json", COINS, datetime(2022, 12, 21), BacktestConfig()
+    )
+    hourly = json.loads(target.read_text())["hourly"]
+    assert len(hourly) == len(COINS) * 3
+
+
 def test_published_summaries_match_the_published_markets():
     published = json.loads(PUBLISHED.read_text())
     assert published["groups"] == {
-        group: members
-        for group, members in zip(published["groups"], MARKETS.values(), strict=True)
+        "US stocks": MARKETS["us stocks"],
+        "Other stocks": MARKETS["other stocks"],
+        "Bonds": MARKETS["bonds"],
+        "Commodities": MARKETS["commodities"],
+        "Currencies": MARKETS["currencies"],
+        "Real estate": MARKETS["real estate"],
     }
-    for tested in [published["funds"], *published["crypto"]]:
+    funds = [symbol for members in MARKETS.values() for symbol in members]
+    young, old = published["crypto"]
+    for tested, markets in [(published["funds"], funds), (young, COINS), (old, COINS)]:
         for rule in tested["rules"]:
+            assert list(rule["each"]) == markets
             leads = list(rule["each"].values())
             assert rule["lead"] == pytest.approx(np.mean(leads), abs=2e-6)
             assert rule["ahead"] == sum(lead > 0 for lead in leads)

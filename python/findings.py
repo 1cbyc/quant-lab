@@ -127,7 +127,7 @@ def write_findings(research_dir, target, coins, until, config):
     last_day = f"{until:%Y-%m-%d}"
     hourly = [
         (end, read_report(research_dir / f"{coin}-until-{end}"))
-        for end in ("2022-12-21", last_day)
+        for end in dict.fromkeys(["2022-12-21", last_day])
         for coin in coins
     ]
     slow = read_report(research_dir / f"slow-until-{last_day}")

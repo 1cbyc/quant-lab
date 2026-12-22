@@ -46,7 +46,7 @@ async function writeResults({ equity, change, price, problem }) {
   );
 }
 
-function rule(name, span, lead, each) {
+function rule(name, span, lead, counts, each) {
   return {
     name,
     label: `label of ${name}`,
@@ -54,20 +54,20 @@ function rule(name, span, lead, each) {
     lead,
     low: lead - 0.31,
     high: lead + 0.42,
-    ahead: 1,
-    smaller_fall: 2,
+    ahead: counts[0],
+    smaller_fall: counts[1],
     typical_return: lead * 3,
     each,
   };
 }
 
-async function writeFindings({ lead, made, day }) {
+async function writeFindings({ lead, made, day, counts }) {
   const tested = (span, markets) => ({
     first_day: day,
     holding_return: lead * 5,
     rules: [
-      rule(`first ${made}`, span, lead, Object.fromEntries(markets.map((market) => [market, lead * 2]))),
-      rule(`second ${made}`, span, lead / 2, Object.fromEntries(markets.map((market) => [market, lead / 4]))),
+      rule(`first ${made}`, span, lead, counts, Object.fromEntries(markets.map((market) => [market, lead * 2]))),
+      rule(`second ${made}`, span, lead / 2, counts, Object.fromEntries(markets.map((market) => [market, lead / 4]))),
     ],
   });
   await writeFile(
@@ -141,12 +141,12 @@ const cases = [
 
 const findingsCases = [
   {
-    findings: { lead: 0.44, made: 5120, day: '2011-03-04' },
-    shown: ['2 of the 2 rules beat holding', 'label of first 5120', '+0.44', '+0.13 to +0.86', '132%', '220%', '44%', 'FUND5120', '+0.88', '+0.11', '$5,120', '$2,560', '$10,240', '4 Mar 2011', 'Ahead'],
+    findings: { lead: 0.44, made: 5120, day: '2011-03-04', counts: [31, 37] },
+    shown: ['2 of the 2 rules beat holding', 'label of first 5120', '+0.44', '+0.13 to +0.86', '31 of 2', '37 of 2', '132%', '220%', '44%', 'FUND5120', '+0.88', '+0.11', '$5,120', '$2,560', '$10,240', '4 Mar 2011', 'Ahead'],
   },
   {
-    findings: { lead: -0.52, made: -7340, day: '2013-06-07' },
-    shown: ['None of the 2 rules beat holding', 'label of first -7340', '-0.52', '-0.83 to -0.10', '-156%', '-260%', '52%', 'FUND-7340', '-1.04', '-0.13', '-$7,340', '-$3,670', '-$14,680', '7 Jun 2013', 'Behind'],
+    findings: { lead: -0.52, made: -7340, day: '2013-06-07', counts: [43, 48] },
+    shown: ['None of the 2 rules beat holding', 'label of first -7340', '-0.52', '-0.83 to -0.10', '43 of 2', '48 of 2', '-156%', '-260%', '52%', 'FUND-7340', '-1.04', '-0.13', '-$7,340', '-$3,670', '-$14,680', '7 Jun 2013', 'Behind'],
   },
 ];
 

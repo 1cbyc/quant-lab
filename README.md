@@ -48,14 +48,14 @@ Two more commands ask whether a rule beats holding the same market at the same l
 Both download daily prices from Yahoo's unofficial chart feed, which can change or stop without notice. Prices stay in `python/data/prices` and are not part of this repository.
 
 ### Findings
-The dashboard's [Findings page](http://localhost:3000/findings) shows how every rule did on every market, losers included. It works straight after `npm install && npm run dev`, because its results are saved in [results/findings.json](results/findings.json).
+The dashboard's [Findings page](http://localhost:3000/findings) shows how every rule did on every market, losers included. It works straight after `cd typescript && npm install && npm run dev`, because its results are saved in [results/findings.json](results/findings.json).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/findings-dark.png">
   <img alt="The findings page, listing each rule with its lead over holding, how many funds it beat holding on, and its typical return" src="results/findings-light.png">
 </picture>
 
-That file is written by the research code, never by hand. To make it again, use the same last day throughout:
+That file is written by the research code, never by hand. To make it again, run these with the dates shown:
 
 ```sh
 for coin in BTC-USD ETH-USD; do

@@ -28,7 +28,7 @@ export default function Home(props: InferGetServerSidePropsType<typeof getServer
   return (
     <>
       <Head>
-        <title>Quant Lab</title>
+        <title>Backtest | Quant Lab</title>
         <meta name="description" content="Strategy research and backtesting" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>

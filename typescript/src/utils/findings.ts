@@ -61,7 +61,8 @@ function list(value: unknown, name: string): unknown[] {
 
 function day(source: Row, key: string): string {
   const value = text(source, key);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
     throw new Error(`"${key}" is not a day`);
   }
   return value;
@@ -138,7 +139,12 @@ export function parseFindings(value: unknown): Findings {
     chanceBestIsLuck: number(funds, 'chance_best_is_luck'),
     groups: Object.entries(groups).map(([name, markets]) => ({
       name,
-      markets: list(markets, name).map(String),
+      markets: list(markets, name).map((market) => {
+        if (typeof market !== 'string' || market === '') {
+          throw new Error(`"${name}" has a market without a name`);
+        }
+        return market;
+      }),
     })),
     funds: parseTestedRules(funds),
     crypto: list(source['crypto'], 'crypto').map(parseTestedRules),
