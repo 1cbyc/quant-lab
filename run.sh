@@ -16,8 +16,8 @@ fi
 "$python" "$root/python/main.py" "$@"
 cd "$root/haskell"
 if [ "$1" = research ]; then
-  for trades in "$root"/python/data/research/*.csv; do
-    echo "checking $(basename "$trades" .csv)"
+  for trades in "$root"/python/data/research/*/*.csv; do
+    echo "checking ${trades#"$root"/python/data/research/}"
     cabal run -v0 validator -- "$trades"
   done
   exit

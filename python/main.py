@@ -72,7 +72,7 @@ def run_crypto(product="BTC-USD", days=365, output_dir=DATA_DIR):
 
 def run_research(product="BTC-USD", days=1460, output_dir=DATA_DIR):
     prices = load_crypto(product, days, output_dir)
-    folder = output_dir / "research"
+    folder = output_dir / "research" / product
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.csv"):
         old.unlink()
