@@ -6,7 +6,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SELF = {"scripts/check_hardcoded.py", "scripts/test_check_hardcoded.py"}
 SOURCE = {".py", ".hs", ".ts", ".tsx", ".js", ".mjs"}
-LOCKFILES = {"package-lock.json"}
 
 RESULT_NAMES = (
     r"(?:final_?equity|final_?cash|total_?return|return_?percent|benchmark_?return"
@@ -17,7 +16,7 @@ RESULT_NAMES = (
 EVERYWHERE = [
     (
         "path that only works on one computer",
-        re.compile(r"/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|[A-Za-z]:\\+Users\\+"),
+        re.compile(r"(?<![\w.])/(?:Users|home)/[A-Za-z0-9_]|\b[A-Za-z]:\\+Users\\+"),
     ),
     (
         "secret",
@@ -53,7 +52,10 @@ IN_SOURCE = [
 IN_DASHBOARD = [
     (
         "amount or percentage typed into the dashboard",
-        re.compile(r"[-+]?\$\d[\d,]*(?:\.\d+)?|(?<![\w.\[-])[-+]?\d+\.\d+\s?%"),
+        re.compile(
+            r"[-+]?\$\d[\d,]*(?:\.\d+)?"
+            r"|(?<![\w.\[-])(?<!width=\")(?<!height=\")[-+]?\d+(?:\.\d+)?%"
+        ),
     ),
     ("random number in the dashboard", re.compile(r"\bMath\.random\b")),
 ]
@@ -94,7 +96,7 @@ def main():
     found = 0
     for path in tracked_files():
         file = ROOT / path
-        if path in SELF or file.name in LOCKFILES or not file.is_file():
+        if path in SELF or not file.is_file():
             continue
         try:
             contents = file.read_text(encoding="utf-8")

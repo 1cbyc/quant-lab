@@ -1,8 +1,10 @@
 import json
+import math
 
 import pandas as pd
 import pytest
 
+from backtest import BacktestConfig
 from main import run_strategy
 from strategies.sma_crossover import generate_price_data
 
@@ -40,21 +42,49 @@ def test_different_prices_give_different_results(run):
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
-def test_metrics_can_be_rebuilt_from_the_trades_and_prices(run, seed):
+def test_results_can_be_rebuilt_from_the_trades_and_prices(run, seed):
     metrics, trades, curve = run(seed)
+    prices = generate_price_data("AAPL", seed=seed, end="2025-01-31")
+    config = BacktestConfig()
+    start = config.initial_capital
     sign = trades["side"].map({"BUY": 1, "SELL": -1})
-    held = (sign * trades["quantity"]).sum()
-    spent = (sign * trades["price"] * trades["quantity"] + trades["fee"]).sum()
-    cash = metrics["initial_capital"] - spent
-    equity = cash + held * curve["price"].iloc[-1]
-
-    assert metrics["trade_count"] == len(trades)
-    assert metrics["open_quantity"] == pytest.approx(held)
-    assert metrics["total_fees"] == pytest.approx(trades["fee"].sum())
-    assert metrics["final_cash"] == pytest.approx(cash)
-    assert metrics["final_equity"] == pytest.approx(equity)
-    assert metrics["total_return"] == pytest.approx(
-        equity / metrics["initial_capital"] - 1
+    fills = pd.DataFrame(
+        {
+            "units": (sign * trades["quantity"]).to_numpy(),
+            "cash": -(
+                sign * trades["price"] * trades["quantity"] + trades["fee"]
+            ).to_numpy(),
+        },
+        index=pd.to_datetime(trades["timestamp"]),
     )
-    peak = curve["equity"].cummax()
-    assert metrics["max_drawdown"] == pytest.approx((curve["equity"] / peak - 1).min())
+    running = fills.reindex(prices["timestamp"], fill_value=0).cumsum()
+    cash = start + running["cash"].to_numpy()
+    held = running["units"].to_numpy()
+    equity = pd.Series(cash + held * prices["price"].to_numpy())
+
+    entry = prices["open"].iloc[0] * (1 + config.slippage_rate)
+    units = math.floor(
+        min(start / (entry * (1 + config.fee_rate)), config.max_trade_value / entry)
+    )
+    benchmark = (
+        start - units * entry * (1 + config.fee_rate) + units * prices["price"]
+    )
+    returns = equity / equity.shift(1) - 1
+    sharpe = returns.mean() / returns.std() * math.sqrt(config.periods_per_year)
+
+    assert curve["price"].tolist() == pytest.approx(prices["price"].tolist())
+    assert curve["equity"].tolist() == pytest.approx(equity.tolist())
+    assert curve["benchmark"].tolist() == pytest.approx(benchmark.tolist())
+    assert metrics["trade_count"] == len(trades)
+    assert metrics["open_quantity"] == pytest.approx(held[-1])
+    assert metrics["total_fees"] == pytest.approx(trades["fee"].sum())
+    assert metrics["final_cash"] == pytest.approx(cash[-1])
+    assert metrics["final_equity"] == pytest.approx(equity.iloc[-1])
+    assert metrics["total_return"] == pytest.approx(equity.iloc[-1] / start - 1)
+    assert metrics["benchmark_return"] == pytest.approx(
+        benchmark.iloc[-1] / start - 1
+    )
+    assert metrics["max_drawdown"] == pytest.approx(
+        (equity / equity.cummax() - 1).min()
+    )
+    assert metrics["sharpe"] == pytest.approx(sharpe)

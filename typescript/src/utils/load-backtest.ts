@@ -14,7 +14,7 @@ import {
 } from './backtest';
 
 const dataDir =
-  process.env['QUANT_LAB_DATA_DIR'] ?? path.join(process.cwd(), '..', 'python', 'data');
+  process.env['QUANT_LAB_DATA_DIR'] || path.join(process.cwd(), '..', 'python', 'data');
 
 async function exists(file: string): Promise<boolean> {
   try {
