@@ -1,20 +1,39 @@
 cabal-version:      3.0
 name:               nsisonglabs-quant-validator
-version:            0.1.0.0
-description:        Trade validation system for Quant Research Platform
+version:            0.2.0.0
+synopsis:           Trade validation for Quant Lab
 author:             Isaac Emmanuel
 maintainer:         ei@nsisong.com
-copyright:          2025
-license:            MIT
+copyright:          2025-2026 Isaac Emmanuel
+license:            LicenseRef-Nsisong-Source-Available-1.1
 build-type:         Simple
-extra-source-files: README.md
+
+common shared
+  default-language: Haskell2010
+  ghc-options:      -Wall
+  build-depends:    base >=4.7 && <5
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules: Validator
+  build-depends:   bytestring >=0.10.8.2,
+                   cassava >=0.5.2.0,
+                   containers >=0.6,
+                   time >=1.8.0.2,
+                   unordered-containers >=0.2,
+                   vector >=0.12.0.1
 
 executable validator
-  main-is:            Main.hs
-  build-depends:      base >=4.7 && <5,
-                      cassava >=0.5.2.0,
-                      bytestring >=0.10.8.2,
-                      vector >=0.12.0.1,
-                      time >=1.8.0.2
-  default-language:   Haskell2010
-  ghc-options:        -Wall -Werror -O2
+  import:         shared
+  main-is:        Main.hs
+  build-depends:  nsisonglabs-quant-validator,
+                  bytestring
+
+test-suite spec
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Spec.hs
+  build-depends:  nsisonglabs-quant-validator,
+                  bytestring

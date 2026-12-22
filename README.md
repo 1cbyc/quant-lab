@@ -22,8 +22,35 @@ The project is a cross-language quant research system:
 
 ---
 
+## Running it
+You need Python 3.11+, Node 22.18+, and GHC with Cabal ([GHCup](https://www.haskell.org/ghcup/) installs both).
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+./run.sh
+cd typescript && npm install && npm run dev
+```
+
+`run.sh` backtests an SMA crossover on simulated prices, then has the Haskell validator check every trade. It stops with an error if any trade breaks a rule. The dashboard at http://localhost:3000 shows the result.
+
+**What the backtest assumes**
+- A signal is filled at the next bar's price, never the bar that produced it.
+- Every fill pays a 0.1% fee and 0.05% slippage.
+- A position can be at most $5,000 when bought, from $10,000 of starting cash.
+- Buy and hold is measured with the same limits and entry costs.
+
+**Tests**
+```sh
+(cd python && ../.venv/bin/python -m pytest)
+(cd haskell && cabal test)
+(cd typescript && npm run typecheck && npm test)
+```
+
+---
+
 ## Tech Stack
-- Python 3.10+ (pandas, numpy, matplotlib).  
+- Python 3.11+ (pandas, numpy).
 - Haskell (GHC + Cabal/Stack, with `cassava` CSV library).  
 - TypeScript (Next.js, React, Recharts for visualization).  
 

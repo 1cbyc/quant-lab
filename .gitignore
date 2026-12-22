@@ -23,6 +23,7 @@ MANIFEST
 
 # Virtual environments
 venv/
+.venv/
 env/
 ENV/
 env.bak/
@@ -59,6 +60,7 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 .next/
+*.tsbuildinfo
 out/
 build/
 dist/
@@ -88,6 +90,7 @@ Thumbs.db
 
 # Data files (keep structure but ignore large datasets)
 *.csv
+python/data/*.json
 !python/data/.gitkeep
 !haskell/data/.gitkeep
 

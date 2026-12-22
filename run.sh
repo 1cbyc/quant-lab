@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+root=$(cd "$(dirname "$0")" && pwd)
+python=${PYTHON:-python3}
+if [ -z "${PYTHON:-}" ] && [ -x "$root/.venv/bin/python" ]; then
+  python="$root/.venv/bin/python"
+fi
+
+if ! command -v cabal >/dev/null 2>&1; then
+  echo "cabal is not installed, see the setup section of README.md" >&2
+  exit 1
+fi
+
+"$python" "$root/python/main.py" strategy
+cd "$root/haskell"
+cabal run -v1 validator -- "$root/python/data/strategy_trades.csv" "$root/python/data/validation.csv"
+echo "open the dashboard with: cd typescript && npm run dev"
