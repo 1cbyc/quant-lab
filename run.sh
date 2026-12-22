@@ -15,7 +15,7 @@ fi
 [ $# -gt 0 ] || set -- strategy
 "$python" "$root/python/main.py" "$@"
 cd "$root/haskell"
-if [ "$1" = research ] || [ "$1" = markets ]; then
+if [ "$1" = research ] || [ "$1" = markets ] || [ "$1" = slow ]; then
   for trades in "$root"/python/data/research/*/*.csv; do
     echo "checking ${trades#"$root"/python/data/research/}"
     cabal run -v0 validator -- "$trades"

@@ -32,6 +32,24 @@ def fetch_daily(symbol, until, get=fetch_json):
     return raw.loc[raw["timestamp"] <= pd.Timestamp(until), COLUMNS]
 
 
+def load_cash_growth(until, cache_dir, get=fetch_json):
+    cache = cache_dir / f"bills-until-{until:%Y-%m-%d}.csv"
+    if cache.exists():
+        rates = pd.read_csv(cache, parse_dates=["timestamp"])
+    else:
+        rates = fetch_daily("^IRX", until, get)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        rates.to_csv(cache, index=False)
+    rate = rates.set_index("timestamp")["price"].clip(lower=0) / 100
+    days = rate.index.to_series().diff().dt.days.fillna(0)
+    return (1 + rate.shift(fill_value=0) * days / 365).cumprod()
+
+
+def add_cash(prices, growth):
+    stamps = pd.DatetimeIndex(prices["timestamp"])
+    return prices.assign(cash=growth.reindex(stamps, method="ffill").to_numpy())
+
+
 def check_daily(symbol, prices, until):
     if prices.empty:
         raise ValueError(f"no prices returned for {symbol}")

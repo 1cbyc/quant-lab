@@ -3,20 +3,23 @@ import csv
 import json
 import random
 import re
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from backtest import BacktestConfig, run_backtest
-from daily_prices import load_daily_prices
+from daily_prices import add_cash, load_cash_growth, load_daily_prices
 from market_data import load_hourly_prices
 from markets import DAILY_CANDIDATES, MARKETS, compare_markets, daily_profit
 from research import CANDIDATES, TEST_DAYS, TRAIN_DAYS, walk_forward
 from risk import compare_at_same_risk
+from slow_research import judge, score_market, weekday_bars
 from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 CRYPTO = BacktestConfig(lots_per_unit=1_000_000)
+CRYPTO_DAYS = {"BTC-USD": 3640, "ETH-USD": 3640}
 
 
 def generate_trade_data(num_trades=100, output_dir=DATA_DIR):
@@ -153,6 +156,62 @@ def run_markets(until, output_dir=DATA_DIR):
     )
 
 
+def print_judgement(title, outcome):
+    print(f"\n{title}, {outcome['markets']} markets from {outcome['first_day']}")
+    print(f"chance the best rule is luck: {outcome['chance_best_is_luck']:.1%}")
+    for rule, row in outcome["rules"].items():
+        print(
+            f"{rule:24} ahead in {row['ahead']:2}  lead {row['lead']:+.2f}"
+            f" ({row['low']:+.2f} to {row['high']:+.2f})"
+            f"  halves {row['first_half']:+.2f} {row['second_half']:+.2f}"
+            f"  cheap {row['cheap']:+.2f}  above cash {row['above cash']:+.2f}"
+        )
+
+
+def run_slow(until, output_dir=DATA_DIR):
+    growth = load_cash_growth(until, output_dir / "prices")
+    symbols = [symbol for group in MARKETS.values() for symbol in group]
+    prices = [load_daily_prices(s, until, output_dir / "prices") for s in symbols]
+    for product, days in CRYPTO_DAYS.items():
+        hourly = load_crypto(product, days, output_dir, until.replace(tzinfo=timezone.utc))
+        prices.append(weekday_bars(hourly.assign(symbol=product)))
+    prices = [add_cash(frame, growth) for frame in prices]
+    coins = list(CRYPTO_DAYS)
+
+    with ProcessPoolExecutor() as pool:
+        count = len(prices)
+        scored = list(pool.map(score_market, prices, [CRYPTO] * count))
+        young = list(pool.map(score_market, prices[-2:], [CRYPTO] * 2, [12] * 2))
+
+    folder = output_dir / "research" / f"slow-until-{until:%Y-%m-%d}"
+    folder.mkdir(parents=True, exist_ok=True)
+    plain = {}
+    for symbol, (_, results) in zip([*symbols, *coins], scored):
+        for rule, result in results.items():
+            name = f"{symbol}-{rule.replace(' ', '-')}"
+            result.trades.to_csv(folder / f"{name}.csv", index=False)
+            plain[name] = result.metrics_dict()
+    for coin, (_, results) in zip(coins, young):
+        for rule, result in results.items():
+            name = f"{coin}-from-2nd-year-{rule.replace(' ', '-')}"
+            result.trades.to_csv(folder / f"{name}.csv", index=False)
+            plain[name] = result.metrics_dict()
+
+    funds = {s: views for s, (views, _) in zip(symbols, scored)}
+    crypto = {s: views for s, (views, _) in zip(coins, scored[-2:])}
+    crypto_young = {s: views for s, (views, _) in zip(coins, young)}
+    report = {
+        "funds": judge(funds),
+        "crypto after 5 years": judge(crypto),
+        "crypto after 1 year": judge(crypto_young),
+    }
+    for title, outcome in report.items():
+        print_judgement(title, outcome)
+    (folder / "report.json").write_text(
+        json.dumps({**report, "plain": plain}, indent=2, allow_nan=False) + "\n"
+    )
+
+
 def product_name(text):
     if not re.fullmatch(r"[A-Z0-9]+-[A-Z0-9]+", text):
         raise argparse.ArgumentTypeError("use a market name such as BTC-USD")
@@ -186,6 +245,13 @@ def main():
         default=datetime.now(timezone.utc) - timedelta(days=1),
         help="last day, such as 2026-12-21",
     )
+    slow = commands.add_parser("slow", help="rules over months and years, all markets")
+    slow.add_argument(
+        "--until",
+        type=utc_day,
+        default=datetime.now(timezone.utc) - timedelta(days=1),
+        help="last day, such as 2026-12-21",
+    )
     args = parser.parse_args()
 
     if args.command == "strategy":
@@ -194,8 +260,9 @@ def main():
         if args.days < 2:
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
-    elif args.command == "markets":
-        run_markets(args.until.replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0))
+    elif args.command in ("markets", "slow"):
+        run = run_markets if args.command == "markets" else run_slow
+        run(args.until.replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0))
         return
     elif args.command == "research":
         if args.days < TRAIN_DAYS + TEST_DAYS:
