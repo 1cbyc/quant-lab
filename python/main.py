@@ -2,13 +2,15 @@ import argparse
 import csv
 import json
 import random
-from dataclasses import asdict
 import re
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from backtest import BacktestConfig, run_backtest
+from daily_prices import load_daily_prices
 from market_data import load_hourly_prices
+from markets import DAILY_CANDIDATES, MARKETS, compare_markets, daily_profit
 from research import CANDIDATES, TEST_DAYS, TRAIN_DAYS, walk_forward
 from risk import compare_at_same_risk
 from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
@@ -120,6 +122,37 @@ def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
     )
 
 
+def run_markets(until, output_dir=DATA_DIR):
+    symbols = [symbol for group in MARKETS.values() for symbol in group]
+    prices = {
+        symbol: load_daily_prices(symbol, until, output_dir / "prices")
+        for symbol in symbols
+    }
+    folder = output_dir / "research" / f"markets-until-{until:%Y-%m-%d}"
+    folder.mkdir(parents=True, exist_ok=True)
+    report = {}
+    for name in DAILY_CANDIDATES:
+        profits = {}
+        for symbol in symbols:
+            result = walk_forward(
+                prices[symbol], name, CRYPTO, candidates=DAILY_CANDIDATES
+            ).result
+            result.trades.to_csv(folder / f"{symbol}-{name}.csv", index=False)
+            profits[symbol] = daily_profit(result.equity, CRYPTO)
+        report[name] = compare_markets(profits, MARKETS)
+        for group in ["all", *MARKETS]:
+            row = report[name][group]
+            print(
+                f"{name} {group:13} ahead of equal-risk holding in"
+                f" {row['ahead']:2} of {row['markets']:2}"
+                f"  average edge {row['edge']:+.2f}"
+                f"  90% range {row['low']:+.2f} to {row['high']:+.2f}"
+            )
+    (folder / "report.json").write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n"
+    )
+
+
 def product_name(text):
     if not re.fullmatch(r"[A-Z0-9]+-[A-Z0-9]+", text):
         raise argparse.ArgumentTypeError("use a market name such as BTC-USD")
@@ -144,6 +177,15 @@ def main():
     research.add_argument("--product", type=product_name, default="BTC-USD")
     research.add_argument("--days", type=int, default=1460)
     research.add_argument("--until", type=utc_day, help="last day to include, such as 2022-12-21")
+    markets = commands.add_parser(
+        "markets", help="sma and ema across stocks, bonds, commodities and more"
+    )
+    markets.add_argument(
+        "--until",
+        type=utc_day,
+        default=datetime.now(timezone.utc) - timedelta(days=1),
+        help="last day, such as 2026-12-21",
+    )
     args = parser.parse_args()
 
     if args.command == "strategy":
@@ -152,6 +194,9 @@ def main():
         if args.days < 2:
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
+    elif args.command == "markets":
+        run_markets(args.until.replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0))
+        return
     elif args.command == "research":
         if args.days < TRAIN_DAYS + TEST_DAYS:
             parser.error(f"--days must be at least {TRAIN_DAYS + TEST_DAYS}")
