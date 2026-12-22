@@ -90,7 +90,7 @@ Thumbs.db
 
 # Data files (keep structure but ignore large datasets)
 *.csv
-python/data/*.json
+python/data/**/*.json
 !python/data/.gitkeep
 !haskell/data/.gitkeep
 

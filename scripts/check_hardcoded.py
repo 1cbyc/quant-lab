@@ -60,6 +60,8 @@ IN_DASHBOARD = [
     ("random number in the dashboard", re.compile(r"\bMath\.random\b")),
 ]
 
+FORMAT_SPEC = re.compile(r"\{[A-Za-z_][\w.]*:[^{}]*\}")
+
 
 def is_test(path):
     name = Path(path).name
@@ -76,12 +78,18 @@ def rules_for(path):
     return rules
 
 
+def text_for(rule, path, line):
+    if rule in IN_SOURCE and path.endswith(".py"):
+        return FORMAT_SPEC.sub("{}", line)
+    return line
+
+
 def find_problems(path, contents):
     return [
         (number, problem)
         for number, line in enumerate(contents.splitlines(), start=1)
         for problem, pattern in rules_for(path)
-        if pattern.search(line)
+        if pattern.search(text_for((problem, pattern), path, line))
     ]
 
 

@@ -74,33 +74,38 @@ def load_hourly_prices(product, days, cache_dir, now=None, get=fetch_json):
     start = end - timedelta(days=days)
     cache = cache_dir / f"{product}-1h.csv"
 
-    cached = None
-    fetch_from = start
+    candles = pd.DataFrame(columns=COLUMNS)
     if cache.exists():
-        cached = pd.read_csv(cache, parse_dates=["timestamp"])
-        if not cached.empty and cached["timestamp"].min() <= start + HOUR:
-            fetch_from = max(start, cached["timestamp"].max().to_pydatetime() + HOUR)
+        candles = pd.read_csv(cache, parse_dates=["timestamp"])
 
-    if fetch_from < end:
-        fresh = fetch_candles(product, fetch_from, end, get)
-        frames = [frame for frame in (cached, fresh) if frame is not None and len(frame)]
-        if not frames:
-            raise ValueError(f"no prices returned for {product}")
-        candles = (
-            pd.concat(frames)
-            .drop_duplicates("timestamp", keep="last")
-            .sort_values("timestamp")
-        )
-        candles = candles[candles["timestamp"] < end]
-    else:
-        candles = cached
+    needed = [(start, end)]
+    if not candles.empty:
+        first = candles["timestamp"].min().to_pydatetime()
+        last = candles["timestamp"].max().to_pydatetime() + HOUR
+        needed = [(start, first), (last, end)]
+        if first <= start + HOUR:
+            needed = needed[1:]
+    needed = [(since, until) for since, until in needed if since < until]
+
+    frames = [fetch_candles(product, since, until, get) for since, until in needed]
+    frames = [frame for frame in [candles, *frames] if not frame.empty]
+    if not frames:
+        raise ValueError(f"no prices returned for {product}")
+    candles = (
+        pd.concat(frames)
+        .drop_duplicates("timestamp", keep="last")
+        .sort_values("timestamp")
+    )
 
     selected = candles[
         (candles["timestamp"] >= start) & (candles["timestamp"] < end)
     ].reset_index(drop=True)
     missing = check_candles(selected, start, end)
 
-    if fetch_from < end:
+    if needed:
+        saved_from = min(start, candles["timestamp"].min())
+        saved_to = max(end, candles["timestamp"].max() + HOUR)
+        check_candles(candles, saved_from, saved_to)
         cache_dir.mkdir(parents=True, exist_ok=True)
         partial = cache.with_suffix(".tmp")
         candles.to_csv(partial, index=False)

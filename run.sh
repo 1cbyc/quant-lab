@@ -15,5 +15,12 @@ fi
 [ $# -gt 0 ] || set -- strategy
 "$python" "$root/python/main.py" "$@"
 cd "$root/haskell"
+if [ "$1" = research ]; then
+  for trades in "$root"/python/data/research/*/*.csv; do
+    echo "checking ${trades#"$root"/python/data/research/}"
+    cabal run -v0 validator -- "$trades"
+  done
+  exit
+fi
 cabal run -v1 validator -- "$root/python/data/strategy_trades.csv" "$root/python/data/validation.csv"
 echo "open the dashboard with: cd typescript && npm run dev"

@@ -79,3 +79,48 @@ def test_bad_bars_are_rejected_and_not_cached(tmp_path, values):
     with pytest.raises(ValueError):
         load_hourly_prices("BTC-USD", 5, tmp_path, NOW, exchange)
     assert not list(tmp_path.iterdir())
+
+
+def assert_every_hour(prices, days, end):
+    last = end.replace(minute=0, tzinfo=None)
+    hours = [last - timedelta(hours=back) for back in range(24 * days, 0, -1)]
+    assert prices["timestamp"].tolist() == hours
+
+
+def test_older_periods_join_the_saved_prices_without_a_hole(tmp_path):
+    load_hourly_prices("BTC-USD", 5, tmp_path, NOW, FakeExchange())
+    older = FakeExchange()
+    prices, _ = load_hourly_prices(
+        "BTC-USD", 5, tmp_path, NOW - timedelta(days=20), older
+    )
+    assert_every_hour(prices, 5, NOW - timedelta(days=20))
+    assert sum(older.requests) == 24 * 20
+    whole = FakeExchange()
+    joined, _ = load_hourly_prices("BTC-USD", 25, tmp_path, NOW, whole)
+    assert_every_hour(joined, 25, NOW)
+    assert whole.requests == []
+
+
+def test_a_later_period_fills_the_time_since_the_saved_prices(tmp_path):
+    load_hourly_prices("BTC-USD", 5, tmp_path, NOW, FakeExchange())
+    later = NOW + timedelta(days=20)
+    load_hourly_prices("BTC-USD", 5, tmp_path, later, FakeExchange())
+    again = FakeExchange()
+    joined, _ = load_hourly_prices("BTC-USD", 25, tmp_path, later, again)
+    assert_every_hour(joined, 25, later)
+    assert again.requests == []
+
+
+@pytest.mark.parametrize("problem", ["missing hours", "bad bar"])
+def test_problems_between_two_periods_are_not_saved(tmp_path, problem):
+    load_hourly_prices("BTC-USD", 5, tmp_path, NOW, FakeExchange())
+    saved = (tmp_path / "BTC-USD-1h.csv").read_text()
+    hours = [datetime(2025, 2, 15, h, tzinfo=timezone.utc) for h in range(12)]
+    if problem == "missing hours":
+        exchange = FakeExchange(skip=hours)
+    else:
+        bar = [int(hours[0].timestamp()), 90, 110, 100, 120, 1]
+        exchange = FakeExchange(bad={hours[0]: bar})
+    with pytest.raises(ValueError):
+        load_hourly_prices("BTC-USD", 5, tmp_path, NOW - timedelta(days=20), exchange)
+    assert (tmp_path / "BTC-USD-1h.csv").read_text() == saved
