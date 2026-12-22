@@ -19,7 +19,8 @@ from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 CRYPTO = BacktestConfig(lots_per_unit=1_000_000)
-CRYPTO_DAYS = {"BTC-USD": 3640, "ETH-USD": 3640}
+COINS = ["BTC-USD", "ETH-USD"]
+COINS_START = datetime(2017, 1, 3)
 
 
 def generate_trade_data(num_trades=100, output_dir=DATA_DIR):
@@ -82,13 +83,18 @@ def run_crypto(product="BTC-USD", days=365, output_dir=DATA_DIR):
     return write_results(prices, "coinbase", output_dir, CRYPTO)
 
 
-def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
-    prices = load_crypto(product, days, output_dir, until)
-    period = f"{product}-until-{until:%Y-%m-%d}" if until else product
+def empty_folder(output_dir, period):
     folder = output_dir / "research" / period
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.csv"):
         old.unlink()
+    return folder
+
+
+def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
+    prices = load_crypto(product, days, output_dir, until)
+    period = f"{product}-until-{until:%Y-%m-%d}" if until else product
+    folder = empty_folder(output_dir, period)
 
     report = {}
     for name in CANDIDATES:
@@ -131,8 +137,7 @@ def run_markets(until, output_dir=DATA_DIR):
         symbol: load_daily_prices(symbol, until, output_dir / "prices")
         for symbol in symbols
     }
-    folder = output_dir / "research" / f"markets-until-{until:%Y-%m-%d}"
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = empty_folder(output_dir, f"markets-until-{until:%Y-%m-%d}")
     report = {}
     for name in DAILY_CANDIDATES:
         profits = {}
@@ -172,34 +177,33 @@ def run_slow(until, output_dir=DATA_DIR):
     growth = load_cash_growth(until, output_dir / "prices")
     symbols = [symbol for group in MARKETS.values() for symbol in group]
     prices = [load_daily_prices(s, until, output_dir / "prices") for s in symbols]
-    for product, days in CRYPTO_DAYS.items():
-        hourly = load_crypto(product, days, output_dir, until.replace(tzinfo=timezone.utc))
-        prices.append(weekday_bars(hourly.assign(symbol=product)))
+    days = (until + timedelta(days=1) - COINS_START).days
+    for coin in COINS:
+        hourly = load_crypto(coin, days, output_dir, until.replace(tzinfo=timezone.utc))
+        prices.append(weekday_bars(hourly.assign(symbol=coin)))
     prices = [add_cash(frame, growth) for frame in prices]
-    coins = list(CRYPTO_DAYS)
 
     with ProcessPoolExecutor() as pool:
         count = len(prices)
         scored = list(pool.map(score_market, prices, [CRYPTO] * count))
         young = list(pool.map(score_market, prices[-2:], [CRYPTO] * 2, [12] * 2))
 
-    folder = output_dir / "research" / f"slow-until-{until:%Y-%m-%d}"
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = empty_folder(output_dir, f"slow-until-{until:%Y-%m-%d}")
     plain = {}
-    for symbol, (_, results) in zip([*symbols, *coins], scored):
+    for symbol, (_, results) in zip([*symbols, *COINS], scored):
         for rule, result in results.items():
             name = f"{symbol}-{rule.replace(' ', '-')}"
             result.trades.to_csv(folder / f"{name}.csv", index=False)
             plain[name] = result.metrics_dict()
-    for coin, (_, results) in zip(coins, young):
+    for coin, (_, results) in zip(COINS, young):
         for rule, result in results.items():
             name = f"{coin}-from-2nd-year-{rule.replace(' ', '-')}"
             result.trades.to_csv(folder / f"{name}.csv", index=False)
             plain[name] = result.metrics_dict()
 
     funds = {s: views for s, (views, _) in zip(symbols, scored)}
-    crypto = {s: views for s, (views, _) in zip(coins, scored[-2:])}
-    crypto_young = {s: views for s, (views, _) in zip(coins, young)}
+    crypto = {s: views for s, (views, _) in zip(COINS, scored[-2:])}
+    crypto_young = {s: views for s, (views, _) in zip(COINS, young)}
     report = {
         "funds": judge(funds),
         "crypto after 5 years": judge(crypto),
@@ -236,22 +240,18 @@ def main():
     research.add_argument("--product", type=product_name, default="BTC-USD")
     research.add_argument("--days", type=int, default=1460)
     research.add_argument("--until", type=utc_day, help="last day to include, such as 2022-12-21")
-    markets = commands.add_parser(
-        "markets", help="sma and ema across stocks, bonds, commodities and more"
-    )
-    markets.add_argument(
-        "--until",
-        type=utc_day,
-        default=datetime.now(timezone.utc) - timedelta(days=1),
-        help="last day, such as 2026-12-21",
-    )
-    slow = commands.add_parser("slow", help="rules over months and years, all markets")
-    slow.add_argument(
-        "--until",
-        type=utc_day,
-        default=datetime.now(timezone.utc) - timedelta(days=1),
-        help="last day, such as 2026-12-21",
-    )
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    for name, about in [
+        ("markets", "daily sma and ema on 55 stock, bond, commodity and other funds"),
+        ("slow", "rules over months and years on the same funds, bitcoin and ethereum"),
+    ]:
+        command = commands.add_parser(name, help=about)
+        command.add_argument(
+            "--until",
+            type=utc_day,
+            default=today - timedelta(days=1),
+            help="last day to include, such as 2026-12-21",
+        )
     args = parser.parse_args()
 
     if args.command == "strategy":
@@ -261,8 +261,10 @@ def main():
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
     elif args.command in ("markets", "slow"):
+        if args.until >= today:
+            parser.error("--until must be a day that has finished")
         run = run_markets if args.command == "markets" else run_slow
-        run(args.until.replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0))
+        run(args.until.replace(tzinfo=None))
         return
     elif args.command == "research":
         if args.days < TRAIN_DAYS + TEST_DAYS:
