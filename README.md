@@ -1,8 +1,10 @@
 > **Licensing update (31 October 2026):** The current policy requires prior written permission for reuse and a separate agreement for AI training. See [LICENSE](LICENSE). Earlier grants remain valid for previously licensed material; [LICENSE.previous](LICENSE.previous) preserves those terms. Any older license descriptions below describe the previous policy. Contact [ei@nsisong.com](mailto:ei@nsisong.com).
 
-# Quant Research Platform
+# Quant Lab
 
-I intend to build a quant research and backtesting platform using Python, Haskell, and TypeScript together. The idea is to code daily, growing the platform piece by piece until it becomes a solid project for quants.
+Quant Lab tests trading strategies on past prices. Python runs the backtest on real hourly crypto prices or simulated ones, Haskell checks every trade against the risk rules, and a TypeScript dashboard shows the result next to buy and hold.
+
+It is for research only and does not place real trades.
 
 ---
 
@@ -34,7 +36,7 @@ cd typescript && npm install && npm run dev
 
 `./run.sh crypto` backtests an SMA crossover on a year of real hourly BTC-USD prices from Coinbase. Add `--product ETH-USD` or `--days 90` to change that. Prices are kept in `python/data/prices`, so later runs only download new hours. Plain `./run.sh` uses simulated prices and needs no network.
 
-Either way, has the Haskell validator check every trade. It stops with an error if any trade breaks a rule. The dashboard at http://localhost:3000 shows the result.
+Either way, the Haskell validator then checks every trade. The run stops with an error if any trade breaks a rule. The dashboard at http://localhost:3000 shows the result.
 
 **What the backtest assumes**
 - A signal is filled at the next bar's price, never the bar that produced it.
