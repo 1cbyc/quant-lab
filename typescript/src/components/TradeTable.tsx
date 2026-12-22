@@ -1,60 +1,46 @@
-import React from 'react';
+import type { Trade } from '../utils/backtest';
+import { formatDollars, formatTime } from '../utils/format';
 
-interface TradeData {
-  id: number;
-  symbol: string;
-  timestamp: string;
-  price: number;
-  quantity: number;
-  side: string;
-}
-
-interface TradeTableProps {
-  trades: TradeData[];
-}
-
-const TradeTable: React.FC<TradeTableProps> = ({ trades }) => {
+export default function TradeTable({ trades }: { trades: Trade[] }) {
   return (
-    <div className="bg-white p-6 rounded-lg shadow-md">
-      <h3 className="text-lg font-semibold mb-4">Trade History</h3>
-      <div className="overflow-x-auto">
-        <table className="min-w-full table-auto">
-          <thead>
-            <tr className="bg-gray-50">
-              <th className="px-4 py-2 text-left">ID</th>
-              <th className="px-4 py-2 text-left">Symbol</th>
-              <th className="px-4 py-2 text-left">Timestamp</th>
-              <th className="px-4 py-2 text-left">Price</th>
-              <th className="px-4 py-2 text-left">Quantity</th>
-              <th className="px-4 py-2 text-left">Side</th>
-              <th className="px-4 py-2 text-left">Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trades.map((trade) => (
-              <tr key={trade.id} className="border-b">
-                <td className="px-4 py-2">{trade.id}</td>
-                <td className="px-4 py-2 font-mono">{trade.symbol}</td>
-                <td className="px-4 py-2 text-sm">{new Date(trade.timestamp).toLocaleString()}</td>
-                <td className="px-4 py-2">${trade.price.toFixed(2)}</td>
-                <td className="px-4 py-2">{trade.quantity}</td>
-                <td className="px-4 py-2">
-                  <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                    trade.side === 'BUY' 
-                      ? 'bg-green-100 text-green-800' 
-                      : 'bg-red-100 text-red-800'
-                  }`}>
-                    {trade.side}
-                  </span>
-                </td>
-                <td className="px-4 py-2">${(trade.price * trade.quantity).toFixed(2)}</td>
+    <section aria-labelledby="trades">
+      <h2 id="trades" className="text-lg font-semibold">
+        Trades
+      </h2>
+      {trades.length === 0 ? (
+        <p className="mt-4 text-muted">The strategy made no trades.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-labelledby="trades">
+          <table className="w-full text-sm whitespace-nowrap tabular-nums">
+            <thead>
+              <tr className="border-b border-line text-muted">
+                <th scope="col" className="py-2 pr-4 text-left font-normal">ID</th>
+                <th scope="col" className="px-4 py-2 text-left font-normal">Time</th>
+                <th scope="col" className="px-4 py-2 text-left font-normal">Side</th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">Price</th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">Quantity</th>
+                <th scope="col" className="px-4 py-2 text-right font-normal">Value</th>
+                <th scope="col" className="py-2 pl-4 text-right font-normal">Fee</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            </thead>
+            <tbody>
+              {trades.map((trade) => (
+                <tr key={trade.id} className="border-b border-line">
+                  <td className="py-2 pr-4">{trade.id}</td>
+                  <td className="px-4 py-2">{formatTime(trade.timestamp)}</td>
+                  <td className="px-4 py-2">{trade.side === 'BUY' ? 'Buy' : 'Sell'}</td>
+                  <td className="px-4 py-2 text-right">{formatDollars(trade.price)}</td>
+                  <td className="px-4 py-2 text-right">{trade.quantity}</td>
+                  <td className="px-4 py-2 text-right">
+                    {formatDollars(trade.price * trade.quantity)}
+                  </td>
+                  <td className="py-2 pl-4 text-right">{formatDollars(trade.fee)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
-};
-
-export default TradeTable;
+}

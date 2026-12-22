@@ -1,0 +1,114 @@
+export interface Metrics {
+  symbol: string;
+  initialCapital: number;
+  finalEquity: number;
+  finalCash: number;
+  openQuantity: number;
+  totalReturn: number;
+  benchmarkReturn: number;
+  maxDrawdown: number;
+  sharpe: number | null;
+  tradeCount: number;
+  totalFees: number;
+}
+
+export interface EquityPoint {
+  timestamp: string;
+  equity: number;
+  benchmark: number;
+}
+
+export interface Trade {
+  id: number;
+  timestamp: string;
+  price: number;
+  quantity: number;
+  side: 'BUY' | 'SELL';
+  fee: number;
+}
+
+export interface Problem {
+  tradeId: number;
+  problem: string;
+}
+
+export type Validation =
+  | { status: 'unchecked' }
+  | { status: 'passed' }
+  | { status: 'failed'; problems: Problem[] };
+
+export interface Backtest {
+  metrics: Metrics;
+  equity: EquityPoint[];
+  trades: Trade[];
+  validation: Validation;
+}
+
+export type Row = Readonly<Record<string, unknown>>;
+
+function isRow(value: unknown): value is Row {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function text(row: Row, key: string): string {
+  const value = row[key];
+  if (typeof value !== 'string' || value === '') {
+    throw new Error(`"${key}" is missing`);
+  }
+  return value;
+}
+
+function number(row: Row, key: string): number {
+  const value = row[key];
+  const parsed = typeof value === 'string' && value !== '' ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isFinite(parsed)) {
+    throw new Error(`"${key}" is not a number`);
+  }
+  return parsed;
+}
+
+export function parseMetrics(value: unknown): Metrics {
+  if (!isRow(value)) {
+    throw new Error('metrics are not an object');
+  }
+  return {
+    symbol: text(value, 'symbol'),
+    initialCapital: number(value, 'initial_capital'),
+    finalEquity: number(value, 'final_equity'),
+    finalCash: number(value, 'final_cash'),
+    openQuantity: number(value, 'open_quantity'),
+    totalReturn: number(value, 'total_return'),
+    benchmarkReturn: number(value, 'benchmark_return'),
+    maxDrawdown: number(value, 'max_drawdown'),
+    sharpe: value['sharpe'] === null ? null : number(value, 'sharpe'),
+    tradeCount: number(value, 'trade_count'),
+    totalFees: number(value, 'total_fees'),
+  };
+}
+
+export function parseEquityPoint(row: Row): EquityPoint {
+  return {
+    timestamp: text(row, 'timestamp'),
+    equity: number(row, 'equity'),
+    benchmark: number(row, 'benchmark'),
+  };
+}
+
+export function parseTrade(row: Row): Trade {
+  const side = text(row, 'side');
+  if (side !== 'BUY' && side !== 'SELL') {
+    throw new Error(`"side" is ${side}`);
+  }
+  return {
+    id: number(row, 'id'),
+    timestamp: text(row, 'timestamp'),
+    price: number(row, 'price'),
+    quantity: number(row, 'quantity'),
+    side,
+    fee: number(row, 'fee'),
+  };
+}
+
+export function parseProblem(row: Row): Problem {
+  return { tradeId: number(row, 'trade_id'), problem: text(row, 'problem') };
+}

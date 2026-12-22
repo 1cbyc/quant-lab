@@ -1,88 +1,39 @@
-import React from 'react';
+import type { Metrics } from '../utils/backtest';
+import { formatDollars, formatPercent } from '../utils/format';
 
-interface TradeData {
-  id: number;
-  symbol: string;
-  timestamp: string;
-  price: number;
-  quantity: number;
-  side: string;
-}
-
-interface PortfolioMetricsProps {
-  trades: TradeData[];
-}
-
-const PortfolioMetrics: React.FC<PortfolioMetricsProps> = ({ trades }) => {
-  const calculateMetrics = () => {
-    let cash = 10000;
-    let totalTrades = trades.length;
-    let buyTrades = trades.filter(t => t.side === 'BUY').length;
-    let sellTrades = trades.filter(t => t.side === 'SELL').length;
-    
-    trades.forEach(trade => {
-      const tradeValue = trade.price * trade.quantity;
-      if (trade.side === 'BUY') {
-        cash -= tradeValue;
-      } else {
-        cash += tradeValue;
-      }
-    });
-
-    const totalVolume = trades.reduce((sum, trade) => sum + (trade.price * trade.quantity), 0);
-    const avgTradeSize = totalVolume / totalTrades;
-    const returnPercent = ((cash - 10000) / 10000) * 100;
-
-    return {
-      finalCash: cash,
-      totalTrades,
-      buyTrades,
-      sellTrades,
-      totalVolume,
-      avgTradeSize,
-      returnPercent
-    };
-  };
-
-  const metrics = calculateMetrics();
+export default function PortfolioMetrics({ metrics }: { metrics: Metrics }) {
+  const supporting = [
+    ['Buy and hold', formatPercent(metrics.benchmarkReturn)],
+    ['Max drawdown', formatPercent(metrics.maxDrawdown)],
+    ['Sharpe ratio', metrics.sharpe === null ? 'n/a' : metrics.sharpe.toFixed(2)],
+    ['Trades', String(metrics.tradeCount)],
+    ['Fees paid', formatDollars(metrics.totalFees)],
+    ['Cash', formatDollars(metrics.finalCash)],
+    ['Shares held', String(metrics.openQuantity)],
+  ] as const;
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-md">
-      <h3 className="text-lg font-semibold mb-4">Portfolio Metrics</h3>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="text-center">
-          <div className="text-2xl font-bold text-blue-600">${metrics.finalCash.toFixed(2)}</div>
-          <div className="text-sm text-gray-600">Final Cash</div>
-        </div>
-        <div className="text-center">
-          <div className="text-2xl font-bold text-green-600">{metrics.totalTrades}</div>
-          <div className="text-sm text-gray-600">Total Trades</div>
-        </div>
-        <div className="text-center">
-          <div className="text-2xl font-bold text-purple-600">{metrics.buyTrades}</div>
-          <div className="text-sm text-gray-600">Buy Trades</div>
-        </div>
-        <div className="text-center">
-          <div className="text-2xl font-bold text-red-600">{metrics.sellTrades}</div>
-          <div className="text-sm text-gray-600">Sell Trades</div>
-        </div>
-        <div className="text-center">
-          <div className="text-2xl font-bold text-indigo-600">${metrics.totalVolume.toFixed(2)}</div>
-          <div className="text-sm text-gray-600">Total Volume</div>
-        </div>
-        <div className="text-center">
-          <div className="text-2xl font-bold text-pink-600">${metrics.avgTradeSize.toFixed(2)}</div>
-          <div className="text-sm text-gray-600">Avg Trade Size</div>
-        </div>
-        <div className="text-center">
-          <div className={`text-2xl font-bold ${metrics.returnPercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-            {metrics.returnPercent.toFixed(2)}%
-          </div>
-          <div className="text-sm text-gray-600">Return</div>
-        </div>
+    <section aria-labelledby="result" className="grid gap-8 md:grid-cols-[auto_1fr] md:gap-16">
+      <div>
+        <h2 id="result" className="text-sm text-muted">
+          Final equity
+        </h2>
+        <p className="mt-1 text-4xl font-semibold">{formatDollars(metrics.finalEquity)}</p>
+        <p className="mt-1 text-sm">
+          <span className={metrics.totalReturn < 0 ? 'text-bad' : 'text-good'}>
+            {formatPercent(metrics.totalReturn)}
+          </span>{' '}
+          <span className="text-muted">from {formatDollars(metrics.initialCapital)}</span>
+        </p>
       </div>
-    </div>
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+        {supporting.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="mt-0.5 font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
-};
-
-export default PortfolioMetrics;
+}

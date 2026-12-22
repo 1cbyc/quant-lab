@@ -1,95 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import Head from 'next/head';
-import TradeChart from '../components/TradeChart';
+import EquityChart from '../components/EquityChart';
 import PortfolioMetrics from '../components/PortfolioMetrics';
 import TradeTable from '../components/TradeTable';
+import ValidationStatus from '../components/ValidationStatus';
+import type { Backtest } from '../utils/backtest';
+import { loadBacktest } from '../utils/load-backtest';
 
-interface TradeData {
-  id: number;
-  symbol: string;
-  timestamp: string;
-  price: number;
-  quantity: number;
-  side: string;
-}
+type Props =
+  | { status: 'ready'; backtest: Backtest }
+  | { status: 'missing' }
+  | { status: 'unreadable' };
 
-const Home: React.FC = () => {
-  const [trades, setTrades] = useState<TradeData[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/trades')
-      .then(res => res.json())
-      .then(data => {
-        setTrades(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoading(false);
-      });
-  }, []);
-
-  return (
-    <div>
-      <Head>
-        <title>Quant Research Platform</title>
-        <meta name="description" content="Cross-language quant research and backtesting platform" />
-        <link rel="icon" href="/favicon.ico" />
-      </Head>
-
-      <main className="container mx-auto px-4 py-8">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            Quant Research Platform
-          </h1>
-          <p className="text-xl text-gray-600">
-            Cross-language quant research and backtesting platform
-          </p>
-        </div>
-
-        {loading ? (
-          <div className="text-center py-8">
-            <div className="text-lg text-gray-600">Loading trade data...</div>
-          </div>
-        ) : trades.length > 0 ? (
-          <div className="space-y-6">
-            <PortfolioMetrics trades={trades} />
-            <TradeChart trades={trades} />
-            <TradeTable trades={trades} />
-          </div>
-        ) : (
-          <div className="text-center py-8">
-            <div className="text-lg text-gray-600 mb-4">No trade data available</div>
-            <div className="text-sm text-gray-500">
-              Run the Python strategy to generate trade data
-            </div>
-          </div>
-        )}
-
-        <div className="mt-12 p-6 bg-gray-50 rounded-lg">
-          <h3 className="text-2xl font-semibold mb-4">Development Status</h3>
-          <div className="text-left max-w-2xl mx-auto">
-            <div className="flex items-center mb-2">
-              <span className="w-3 h-3 bg-green-500 rounded-full mr-3"></span>
-              <span>Day 1: Trade data pipeline established</span>
-            </div>
-            <div className="flex items-center mb-2">
-              <span className="w-3 h-3 bg-green-500 rounded-full mr-3"></span>
-              <span>Day 2: SMA crossover strategy implemented</span>
-            </div>
-            <div className="flex items-center mb-2">
-              <span className="w-3 h-3 bg-green-500 rounded-full mr-3"></span>
-              <span>Day 3: Risk management rules added</span>
-            </div>
-            <div className="flex items-center">
-              <span className="w-3 h-3 bg-yellow-500 rounded-full mr-3"></span>
-              <span>Day 4: Dashboard visualization (in progress)</span>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+export const getServerSideProps: GetServerSideProps<Props> = async ({ res }) => {
+  try {
+    const backtest = await loadBacktest();
+    return { props: backtest === null ? { status: 'missing' } : { status: 'ready', backtest } };
+  } catch (error) {
+    console.error('could not read the backtest results', error);
+    res.statusCode = 500;
+    return { props: { status: 'unreadable' } };
+  }
 };
 
-export default Home;
+export default function Home(props: InferGetServerSidePropsType<typeof getServerSideProps>) {
+  return (
+    <>
+      <Head>
+        <title>Quant Lab</title>
+        <meta name="description" content="Strategy research and backtesting" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-8">
+        <h1 className="text-2xl font-semibold">Quant Lab</h1>
+        {props.status === 'ready' ? (
+          <>
+            <p className="mt-1 text-muted">
+              SMA crossover on {props.backtest.metrics.symbol}, using simulated prices
+            </p>
+            <div className="mt-8 space-y-12">
+              <PortfolioMetrics metrics={props.backtest.metrics} />
+              <ValidationStatus validation={props.backtest.validation} />
+              <EquityChart points={props.backtest.equity} />
+              <TradeTable trades={props.backtest.trades} />
+            </div>
+          </>
+        ) : (
+          <p className="mt-8">
+            {props.status === 'missing'
+              ? 'There are no backtest results yet.'
+              : 'The backtest results could not be read.'}{' '}
+            Run <code>./run.sh</code> from the project folder, then reload this page.
+          </p>
+        )}
+      </main>
+    </>
+  );
+}
