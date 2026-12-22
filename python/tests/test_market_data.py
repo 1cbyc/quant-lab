@@ -79,3 +79,25 @@ def test_bad_bars_are_rejected_and_not_cached(tmp_path, values):
     with pytest.raises(ValueError):
         load_hourly_prices("BTC-USD", 5, tmp_path, NOW, exchange)
     assert not list(tmp_path.iterdir())
+
+
+def test_older_periods_join_the_saved_prices_without_a_hole(tmp_path):
+    load_hourly_prices("BTC-USD", 5, tmp_path, NOW, FakeExchange())
+    older = FakeExchange()
+    prices, _ = load_hourly_prices(
+        "BTC-USD", 5, tmp_path, NOW - timedelta(days=20), older
+    )
+    assert len(prices) == 120
+    assert sum(older.requests) == 24 * 20
+    whole = FakeExchange()
+    assert len(load_hourly_prices("BTC-USD", 25, tmp_path, NOW, whole)[0]) == 600
+    assert whole.requests == []
+
+
+def test_a_later_period_fills_the_time_since_the_saved_prices(tmp_path):
+    load_hourly_prices("BTC-USD", 5, tmp_path, NOW, FakeExchange())
+    later = NOW + timedelta(days=20)
+    load_hourly_prices("BTC-USD", 5, tmp_path, later, FakeExchange())
+    again = FakeExchange()
+    assert len(load_hourly_prices("BTC-USD", 25, tmp_path, later, again)[0]) == 600
+    assert again.requests == []

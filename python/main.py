@@ -59,8 +59,10 @@ def run_strategy(symbol="AAPL", output_dir=DATA_DIR):
     return write_results(generate_price_data(symbol), "simulated", output_dir)
 
 
-def load_crypto(product, days, output_dir):
-    prices, missing = load_hourly_prices(product, days, output_dir / "prices")
+def load_crypto(product, days, output_dir, until=None):
+    prices, missing = load_hourly_prices(
+        product, days, output_dir / "prices", now=until
+    )
     print(f"{len(prices)} hourly {product} prices from coinbase, {missing} hours missing")
     return prices
 
@@ -70,9 +72,10 @@ def run_crypto(product="BTC-USD", days=365, output_dir=DATA_DIR):
     return write_results(prices, "coinbase", output_dir, CRYPTO)
 
 
-def run_research(product="BTC-USD", days=1460, output_dir=DATA_DIR):
-    prices = load_crypto(product, days, output_dir)
-    folder = output_dir / "research" / product
+def run_research(product="BTC-USD", days=1460, until=None, output_dir=DATA_DIR):
+    prices = load_crypto(product, days, output_dir, until)
+    period = f"{product}-until-{until:%Y-%m-%d}" if until else product
+    folder = output_dir / "research" / period
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.csv"):
         old.unlink()
@@ -99,6 +102,10 @@ def run_research(product="BTC-USD", days=1460, output_dir=DATA_DIR):
     )
 
 
+def utc_day(text):
+    return datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+
+
 def main():
     parser = argparse.ArgumentParser(description="quant lab python layer")
     commands = parser.add_subparsers(dest="command")
@@ -112,6 +119,7 @@ def main():
     )
     research.add_argument("--product", default="BTC-USD")
     research.add_argument("--days", type=int, default=1460)
+    research.add_argument("--until", type=utc_day, help="last day, such as 2022-12-22")
     args = parser.parse_args()
 
     if args.command == "strategy":
@@ -121,7 +129,7 @@ def main():
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
     elif args.command == "research":
-        run_research(args.product, args.days)
+        run_research(args.product, args.days, args.until)
         return
     else:
         print(f"random trades written to {generate_trade_data()}")

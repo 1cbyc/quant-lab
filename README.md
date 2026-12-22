@@ -38,7 +38,7 @@ cd typescript && npm install && npm run dev
 
 Either way, the Haskell validator then checks every trade. The run stops with an error if any trade breaks a rule. The dashboard at http://localhost:3000 shows the result.
 
-`./run.sh research` compares slower SMA, EMA and mean reversion strategies on four years of prices. Settings are picked from one year, then scored on the next 90 days, and this repeats to the present. Only the 90-day stretches count, so no strategy is judged on prices it was tuned on. The report is saved in `python/data/research`.
+`./run.sh research` compares slower SMA, EMA and mean reversion strategies on four years of prices. Settings are picked from one year, then scored on the next 90 days, and this repeats to the present. Only the 90-day stretches count, so no strategy is judged on prices it was tuned on. Add `--days 2180 --until 2022-12-22` to test an older period. The report is saved in `python/data/research`.
 
 **What the backtest assumes**
 - A signal is filled at the next bar's price, never the bar that produced it.
