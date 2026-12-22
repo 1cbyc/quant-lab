@@ -49,11 +49,11 @@ export interface Backtest {
 
 export type Row = Readonly<Record<string, unknown>>;
 
-function isRow(value: unknown): value is Row {
+export function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function text(row: Row, key: string): string {
+export function text(row: Row, key: string): string {
   const value = row[key];
   if (typeof value !== 'string' || value === '') {
     throw new Error(`"${key}" is missing`);
@@ -61,7 +61,7 @@ function text(row: Row, key: string): string {
   return value;
 }
 
-function number(row: Row, key: string): number {
+export function number(row: Row, key: string): number {
   const value = row[key];
   const parsed = typeof value === 'string' && value !== '' ? Number(value) : value;
   if (typeof parsed !== 'number' || !Number.isFinite(parsed)) {

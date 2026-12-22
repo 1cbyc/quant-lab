@@ -9,6 +9,8 @@
   --line: #dededb;
   --strategy: #257de0;
   --benchmark: #767676;
+  --ahead: #257de0;
+  --behind: #c8641b;
   --good: #006c10;
   --bad: #b3261e;
 }
@@ -22,7 +24,9 @@
     --line: #343434;
     --strategy: #338ced;
     --benchmark: #9c9c9c;
-    --good: #4cc760;
+    --ahead: #338ced;
+  --behind: #d9742b;
+  --good: #4cc760;
     --bad: #f58a85;
   }
 }
@@ -33,6 +37,9 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-benchmark: var(--benchmark);
+  --color-ahead: var(--ahead);
+  --color-behind: var(--behind);
   --color-good: var(--good);
   --color-bad: var(--bad);
 }

@@ -10,6 +10,7 @@ const app = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'types
 const { chromium } = createRequire(path.join(app, 'package.json'))('playwright-core');
 const port = process.env.PORT ?? '3179';
 const data = await mkdtemp(path.join(tmpdir(), 'dashboard-check-'));
+const findingsFile = path.join(data, 'findings.json');
 
 async function writeResults({ equity, change, price, problem }) {
   await writeFile(
@@ -43,6 +44,61 @@ async function writeResults({ equity, change, price, problem }) {
     path.join(data, 'validation.csv'),
     `trade_id,problem\n${problem === undefined ? '' : `1,${problem}\n`}`,
   );
+}
+
+function rule(name, span, lead, counts, each) {
+  return {
+    name,
+    label: `label of ${name}`,
+    span,
+    lead,
+    low: lead - 0.31,
+    high: lead + 0.42,
+    ahead: counts[0],
+    smaller_fall: counts[1],
+    typical_return: lead * 3,
+    each,
+  };
+}
+
+async function writeFindings({ lead, made, day, counts }) {
+  const tested = (span, markets) => ({
+    first_day: day,
+    holding_return: lead * 5,
+    rules: [
+      rule(`first ${made}`, span, lead, counts, Object.fromEntries(markets.map((market) => [market, lead * 2]))),
+      rule(`second ${made}`, span, lead / 2, counts, Object.fromEntries(markets.map((market) => [market, lead / 4]))),
+    ],
+  });
+  await writeFile(
+    findingsFile,
+    JSON.stringify({
+      last_day: day,
+      cost_per_fill: 0.0021,
+      starting_cash: made * 2,
+      groups: { Planted: [`FUND${made}`, 'OTHER'] },
+      funds: { chance_best_is_luck: Math.abs(lead), ...tested('months', [`FUND${made}`, 'OTHER']) },
+      crypto: [tested('days', ['COIN']), tested('years', ['COIN'])],
+      hourly: [
+        {
+          market: 'COIN',
+          rule: 'planted',
+          first_day: day,
+          last_day: day,
+          result: made,
+          holding_result: made / 2,
+          low: made - 100,
+          high: made + 100,
+        },
+      ],
+    }),
+  );
+}
+
+async function readFindings(page) {
+  const response = await page.goto(`http://127.0.0.1:${port}/findings`, { waitUntil: 'networkidle' });
+  assert.equal(response.status(), 200);
+  return page.locator('main').innerText();
 }
 
 async function readDashboard(page) {
@@ -83,11 +139,22 @@ const cases = [
   },
 ];
 
+const findingsCases = [
+  {
+    findings: { lead: 0.44, made: 5120, day: '2011-03-04', counts: [31, 37] },
+    shown: ['2 of the 2 rules beat holding', 'label of first 5120', '+0.44', '+0.13 to +0.86', '31 of 2', '37 of 2', '132%', '220%', '44%', 'FUND5120', '+0.88', '+0.11', '$5,120', '$2,560', '$10,240', '4 Mar 2011', 'Ahead'],
+  },
+  {
+    findings: { lead: -0.52, made: -7340, day: '2013-06-07', counts: [43, 48] },
+    shown: ['None of the 2 rules beat holding', 'label of first -7340', '-0.52', '-0.83 to -0.10', '43 of 2', '48 of 2', '-156%', '-260%', '52%', 'FUND-7340', '-1.04', '-0.13', '-$7,340', '-$3,670', '-$14,680', '7 Jun 2013', 'Behind'],
+  },
+];
+
 const browser = await chromium.launch({ channel: 'chrome' });
 const server = spawn(
   process.execPath,
   [path.join(app, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', port],
-  { cwd: app, env: { ...process.env, QUANT_LAB_DATA_DIR: data }, stdio: 'inherit' },
+  { cwd: app, env: { ...process.env, QUANT_LAB_DATA_DIR: data, QUANT_LAB_FINDINGS_FILE: findingsFile }, stdio: 'inherit' },
 );
 
 try {
@@ -105,6 +172,17 @@ try {
     }
     for (const value of cases[1 - index].shown) {
       assert.ok(!text.includes(value), `the dashboard shows ${value}, which is not in its data`);
+    }
+  }
+  for (const [index, { findings, shown }] of findingsCases.entries()) {
+    await writeFindings(findings);
+    const text = await readFindings(page);
+    for (const value of shown) {
+      assert.ok(text.includes(value), `the findings page does not show ${value} from its data`);
+    }
+    for (const value of findingsCases[1 - index].shown) {
+      const pattern = new RegExp(`(?<![-\\d])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+      assert.ok(!pattern.test(text), `the findings page shows ${value}, which is not in its data`);
     }
   }
   console.log('the dashboard shows what is in its data');

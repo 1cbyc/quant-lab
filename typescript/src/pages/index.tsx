@@ -1,6 +1,7 @@
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import Head from 'next/head';
 import EquityChart from '../components/EquityChart';
+import PageHeader from '../components/PageHeader';
 import PortfolioMetrics from '../components/PortfolioMetrics';
 import TradeTable from '../components/TradeTable';
 import ValidationStatus from '../components/ValidationStatus';
@@ -27,12 +28,13 @@ export default function Home(props: InferGetServerSidePropsType<typeof getServer
   return (
     <>
       <Head>
-        <title>Quant Lab</title>
+        <title>Backtest | Quant Lab</title>
         <meta name="description" content="Strategy research and backtesting" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
+      <PageHeader />
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-8">
-        <h1 className="text-2xl font-semibold">Quant Lab</h1>
+        <h1 className="text-2xl font-semibold">Backtest</h1>
         {props.status === 'ready' ? (
           <>
             <p className="mt-1 text-muted">

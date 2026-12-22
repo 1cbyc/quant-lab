@@ -47,6 +47,25 @@ Two more commands ask whether a rule beats holding the same market at the same l
 
 Both download daily prices from Yahoo's unofficial chart feed, which can change or stop without notice. Prices stay in `python/data/prices` and are not part of this repository.
 
+### Findings
+The dashboard's [Findings page](http://localhost:3000/findings) shows how every rule did on every market, losers included. It works straight after `cd typescript && npm install && npm run dev`, because its results are saved in [results/findings.json](results/findings.json).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/findings-dark.png">
+  <img alt="The findings page, listing each rule with its lead over holding, how many funds it beat holding on, and its typical return" src="results/findings-light.png">
+</picture>
+
+That file is written by the research code, never by hand. To make it again, run these with the dates shown:
+
+```sh
+for coin in BTC-USD ETH-USD; do
+  ./run.sh research --product $coin --until 2026-12-21
+  ./run.sh research --product $coin --days 2180 --until 2022-12-21
+done
+./run.sh slow --until 2026-12-21
+./run.sh findings --until 2026-12-21
+```
+
 **What the backtest assumes**
 - A signal is filled at the next bar's price, never the bar that produced it.
 - Every fill pays a 0.1% fee and 0.05% slippage. Real fees depend on the exchange and account.
