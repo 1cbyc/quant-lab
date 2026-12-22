@@ -1,5 +1,5 @@
 import type { Metrics } from '../utils/backtest';
-import { formatDollars, formatPercent } from '../utils/format';
+import { formatDollars, formatPercent, formatQuantity } from '../utils/format';
 
 export default function PortfolioMetrics({ metrics }: { metrics: Metrics }) {
   const supporting = [
@@ -9,7 +9,7 @@ export default function PortfolioMetrics({ metrics }: { metrics: Metrics }) {
     ['Trades', String(metrics.tradeCount)],
     ['Fees paid', formatDollars(metrics.totalFees)],
     ['Cash', formatDollars(metrics.finalCash)],
-    ['Shares held', String(metrics.openQuantity)],
+    ['Units held', formatQuantity(metrics.openQuantity)],
   ] as const;
 
   return (

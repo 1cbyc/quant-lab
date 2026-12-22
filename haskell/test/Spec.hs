@@ -38,6 +38,14 @@ checks =
         [ buy { quantity = 50 }, buy { tradeId = 2, symbol = "MSFT", quantity = 50, fee = Just 1 } ])
   , ("rejects a fill at its signal time",
       rejects "lookahead: trade is not after its signal" [buy { signalTimestamp = Just (timestamp buy) }])
+  , ("accepts fractional quantities that add up exactly",
+      null (problems
+        [ buy { quantity = 0.1 }
+        , buy { tradeId = 2, quantity = 0.2 }
+        , sell { tradeId = 3, quantity = 0.3 } ]))
+  , ("reads a small quantity in exponent form",
+      fmap (map quantity) (decodeTrades "id,symbol,timestamp,price,quantity,side\n1,BTC-USD,2025-01-01T10:00:00,100,1e-06,BUY\n")
+        == Right [0.000001])
   , ("rejects trades out of order",
       rejects "trade out of time order" [buy, sell { timestamp = "2025-01-01T09:00:00" }])
   , ("remembers the time of a rejected trade",

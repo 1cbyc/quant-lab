@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseEquityPoint, parseMetrics, parseTrade } from './backtest.ts';
+import { parseEquityPoint, parseMetrics, parseTrade, thin } from './backtest.ts';
 
 const trade = {
   id: '1',
@@ -12,6 +12,7 @@ const trade = {
 };
 
 const metrics = {
+  source: 'simulated',
   symbol: 'AAPL',
   initial_capital: 10000,
   final_equity: 9000,
@@ -51,4 +52,16 @@ test('rejects malformed timestamps', () => {
     assert.throws(() => parseTrade({ ...trade, timestamp }), /timestamp/);
     assert.throws(() => parseEquityPoint({ timestamp, equity: '1', benchmark: '1' }), /timestamp/);
   }
+});
+
+test('rejects an unknown price source', () => {
+  assert.throws(() => parseMetrics({ ...metrics, source: 'guess' }), /source/);
+});
+
+test('thins long series but keeps the latest point', () => {
+  const points = Array.from({ length: 8760 }, (_, index) => index);
+  const thinned = thin(points, 1000);
+  assert.ok(thinned.length <= 1000 && thinned.length > 900);
+  assert.equal(thinned.at(-1), 8759);
+  assert.deepEqual(thin([1, 2, 3], 1000), [1, 2, 3]);
 });

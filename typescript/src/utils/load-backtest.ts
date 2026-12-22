@@ -7,6 +7,7 @@ import {
   parseMetrics,
   parseProblem,
   parseTrade,
+  thin,
   type Backtest,
   type Row,
   type Validation,
@@ -57,5 +58,5 @@ export async function loadBacktest(): Promise<Backtest | null> {
     readCsv('strategy_trades.csv', parseTrade),
     loadValidation(),
   ]);
-  return { metrics, equity, trades, validation };
+  return { metrics, equity: thin(equity, 1000), trades, validation };
 }

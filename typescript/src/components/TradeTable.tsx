@@ -1,5 +1,5 @@
 import type { Trade } from '../utils/backtest';
-import { formatDollars, formatTime } from '../utils/format';
+import { formatDollars, formatQuantity, formatTime } from '../utils/format';
 
 export default function TradeTable({ trades }: { trades: Trade[] }) {
   return (
@@ -30,7 +30,7 @@ export default function TradeTable({ trades }: { trades: Trade[] }) {
                   <td className="px-4 py-2">{formatTime(trade.timestamp)}</td>
                   <td className="px-4 py-2">{trade.side === 'BUY' ? 'Buy' : 'Sell'}</td>
                   <td className="px-4 py-2 text-right">{formatDollars(trade.price)}</td>
-                  <td className="px-4 py-2 text-right">{trade.quantity}</td>
+                  <td className="px-4 py-2 text-right">{formatQuantity(trade.quantity)}</td>
                   <td className="px-4 py-2 text-right">
                     {formatDollars(trade.price * trade.quantity)}
                   </td>

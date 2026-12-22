@@ -1,4 +1,7 @@
+export type Source = 'simulated' | 'coinbase';
+
 export interface Metrics {
+  source: Source;
   symbol: string;
   initialCapital: number;
   finalEquity: number;
@@ -80,7 +83,12 @@ export function parseMetrics(value: unknown): Metrics {
   if (!isRow(value)) {
     throw new Error('metrics are not an object');
   }
+  const source = text(value, 'source');
+  if (source !== 'simulated' && source !== 'coinbase') {
+    throw new Error(`"source" is ${source}`);
+  }
   return {
+    source,
     symbol: text(value, 'symbol'),
     initialCapital: number(value, 'initial_capital'),
     finalEquity: number(value, 'final_equity'),
@@ -120,4 +128,11 @@ export function parseTrade(row: Row): Trade {
 
 export function parseProblem(row: Row): Problem {
   return { tradeId: number(row, 'trade_id'), problem: text(row, 'problem') };
+}
+
+export function thin<T>(points: readonly T[], limit: number): T[] {
+  const step = Math.ceil((points.length - 1) / (limit - 1));
+  return step <= 1
+    ? [...points]
+    : points.filter((_, index) => (points.length - 1 - index) % step === 0);
 }
