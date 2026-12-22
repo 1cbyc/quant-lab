@@ -7,9 +7,11 @@ from pathlib import Path
 
 from backtest import BacktestConfig, run_backtest
 from market_data import load_hourly_prices
+from research import CANDIDATES, walk_forward
 from strategies.sma_crossover import generate_price_data, sma_crossover_strategy
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
+CRYPTO = BacktestConfig(lots_per_unit=1_000_000)
 
 
 def generate_trade_data(num_trades=100, output_dir=DATA_DIR):
@@ -57,11 +59,44 @@ def run_strategy(symbol="AAPL", output_dir=DATA_DIR):
     return write_results(generate_price_data(symbol), "simulated", output_dir)
 
 
-def run_crypto(product="BTC-USD", days=365, output_dir=DATA_DIR):
+def load_crypto(product, days, output_dir):
     prices, missing = load_hourly_prices(product, days, output_dir / "prices")
     print(f"{len(prices)} hourly {product} prices from coinbase, {missing} hours missing")
-    config = BacktestConfig(lots_per_unit=1_000_000)
-    return write_results(prices, "coinbase", output_dir, config)
+    return prices
+
+
+def run_crypto(product="BTC-USD", days=365, output_dir=DATA_DIR):
+    prices = load_crypto(product, days, output_dir)
+    return write_results(prices, "coinbase", output_dir, CRYPTO)
+
+
+def run_research(product="BTC-USD", days=1460, output_dir=DATA_DIR):
+    prices = load_crypto(product, days, output_dir)
+    folder = output_dir / "research"
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.csv"):
+        old.unlink()
+
+    report = {}
+    for name in CANDIDATES:
+        outcome = walk_forward(prices, name, CRYPTO)
+        outcome.result.trades.to_csv(folder / f"{name}.csv", index=False)
+        report[name] = {**outcome.result.metrics_dict(), "periods": outcome.periods}
+        metrics = outcome.result.metrics
+        wins = sum(
+            period["return"] > period["benchmark_return"] for period in outcome.periods
+        )
+        sharpe = "n/a" if metrics.sharpe is None else f"{metrics.sharpe:.2f}"
+        print(
+            f"{name:15} return {metrics.total_return:8.2%}"
+            f"  buy and hold {metrics.benchmark_return:8.2%}"
+            f"  drawdown {metrics.max_drawdown:8.2%}  sharpe {sharpe:>5}"
+            f"  trades {metrics.trade_count:4}  fees ${metrics.total_fees:,.0f}"
+            f"  beat it in {wins} of {len(outcome.periods)} periods"
+        )
+    (folder / "report.json").write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n"
+    )
 
 
 def main():
@@ -72,6 +107,11 @@ def main():
     crypto = commands.add_parser("crypto", help="sma crossover on real hourly prices")
     crypto.add_argument("--product", default="BTC-USD")
     crypto.add_argument("--days", type=int, default=365)
+    research = commands.add_parser(
+        "research", help="compare slower strategies on prices they were not tuned on"
+    )
+    research.add_argument("--product", default="BTC-USD")
+    research.add_argument("--days", type=int, default=1460)
     args = parser.parse_args()
 
     if args.command == "strategy":
@@ -80,6 +120,9 @@ def main():
         if args.days < 2:
             parser.error("--days must be at least 2")
         trades_file, metrics = run_crypto(args.product, args.days)
+    elif args.command == "research":
+        run_research(args.product, args.days)
+        return
     else:
         print(f"random trades written to {generate_trade_data()}")
         return

@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
 
+from strategies.positions import sma_position, to_signals
+
 
 def generate_price_data(symbol, days=30, initial_price=100, seed=42, end=None):
     if end is None:
@@ -22,21 +24,6 @@ def generate_price_data(symbol, days=30, initial_price=100, seed=42, end=None):
     )
 
 
-def calculate_sma(prices, window):
-    return prices.rolling(window=window).mean()
-
-
 def sma_crossover_strategy(price_data, short_window=5, long_window=20):
-    if not 0 < short_window < long_window:
-        raise ValueError("short window must be positive and below the long window")
-
-    result = price_data.copy()
-    result["sma_short"] = calculate_sma(result["price"], short_window)
-    result["sma_long"] = calculate_sma(result["price"], long_window)
-
-    gap = result["sma_short"] - result["sma_long"]
-    previous = gap.shift(1)
-    result["signal"] = 0
-    result.loc[(gap > 0) & (previous <= 0), "signal"] = 1
-    result.loc[(gap < 0) & (previous >= 0), "signal"] = -1
-    return result
+    position = sma_position(price_data["price"], short_window, long_window)
+    return price_data.assign(signal=to_signals(position))
