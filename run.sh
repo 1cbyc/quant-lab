@@ -15,11 +15,19 @@ fi
 [ $# -gt 0 ] || set -- strategy
 "$python" "$root/python/main.py" "$@"
 cd "$root/haskell"
-if [ "$1" = research ]; then
+if [ "$1" = research ] || [ "$1" = markets ] || [ "$1" = slow ]; then
+  cabal build -v0 validator
+  validator=$(cabal list-bin -v0 validator)
+  checked=0
   for trades in "$root"/python/data/research/*/*.csv; do
-    echo "checking ${trades#"$root"/python/data/research/}"
-    cabal run -v0 validator -- "$trades"
+    if ! problems=$("$validator" "$trades" 2>&1); then
+      echo "${trades#"$root"/python/data/research/}"
+      echo "$problems"
+      exit 1
+    fi
+    checked=$((checked + 1))
   done
+  echo "the validator accepted every trade in $checked files"
   exit
 fi
 cabal run -v1 validator -- "$root/python/data/strategy_trades.csv" "$root/python/data/validation.csv"

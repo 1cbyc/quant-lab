@@ -27,6 +27,7 @@ CANDIDATES = {
 class WalkForward:
     result: BacktestResult
     periods: list[dict]
+    position: pd.Series
 
 
 def period_starts(timestamps, train_days, test_days):
@@ -95,4 +96,4 @@ def walk_forward(
             }
         )
         before = after
-    return WalkForward(result=result, periods=periods)
+    return WalkForward(result=result, periods=periods, position=position)

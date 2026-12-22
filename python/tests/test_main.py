@@ -13,6 +13,8 @@ import main
         ["research", "--product", "BTC/USD"],
         ["crypto", "--product", ".."],
         ["research", "--days", "454"],
+        ["markets", "--until", "2999-01-01"],
+        ["slow", "--until", "2999-01-01"],
     ],
 )
 def test_bad_arguments_stop_before_anything_is_loaded(monkeypatch, arguments):
@@ -20,6 +22,8 @@ def test_bad_arguments_stop_before_anything_is_loaded(monkeypatch, arguments):
         raise AssertionError("should not load prices")
 
     monkeypatch.setattr(main, "load_hourly_prices", load)
+    monkeypatch.setattr(main, "load_daily_prices", load)
+    monkeypatch.setattr(main, "load_cash_growth", load)
     monkeypatch.setattr(sys, "argv", ["main.py", *arguments])
     with pytest.raises(SystemExit) as stopped:
         main.main()
