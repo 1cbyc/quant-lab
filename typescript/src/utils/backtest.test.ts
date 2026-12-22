@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseMetrics, parseTrade } from './backtest.ts';
+import { parseEquityPoint, parseMetrics, parseTrade } from './backtest.ts';
 
 const trade = {
   id: '1',
@@ -44,4 +44,11 @@ test('rejects missing numbers and unknown sides', () => {
 test('keeps an unavailable sharpe ratio as null', () => {
   assert.equal(parseMetrics(metrics).sharpe, null);
   assert.throws(() => parseMetrics({ ...metrics, sharpe: undefined }), /sharpe/);
+});
+
+test('rejects malformed timestamps', () => {
+  for (const timestamp of ['yesterday', '2025-13-45T10:00:00', '2025-01-01T10:00:00+01:00']) {
+    assert.throws(() => parseTrade({ ...trade, timestamp }), /timestamp/);
+    assert.throws(() => parseEquityPoint({ timestamp, equity: '1', benchmark: '1' }), /timestamp/);
+  }
 });

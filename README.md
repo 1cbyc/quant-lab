@@ -50,7 +50,7 @@ cd typescript && npm install && npm run dev
 ---
 
 ## Tech Stack
-- Python 3.11+ (pandas, numpy).  
+- Python 3.11+ (pandas, numpy).
 - Haskell (GHC + Cabal/Stack, with `cassava` CSV library).  
 - TypeScript (Next.js, React, Recharts for visualization).  
 

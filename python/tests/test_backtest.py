@@ -68,10 +68,32 @@ def test_flat_equity_has_no_sharpe():
     assert run_backtest(bars([100, 100, 100], [0, 0, 0]), FREE).metrics.sharpe is None
 
 
-@pytest.mark.parametrize("prices", [[100, 0], [100, float("nan")]])
+@pytest.mark.parametrize("prices", [[100, 0], [100, float("nan")], [100, float("inf")]])
 def test_bad_prices_are_rejected(prices):
     with pytest.raises(ValueError):
         run_backtest(bars(prices, [0, 0]), FREE)
+
+
+def test_repeated_timestamps_are_rejected():
+    prices = bars([100, 100], [1, 0])
+    prices["timestamp"] = prices["timestamp"].iloc[0]
+    with pytest.raises(ValueError, match="repeated"):
+        run_backtest(prices, FREE)
+
+
+def test_timestamps_with_a_timezone_are_rejected():
+    prices = bars([100, 100], [1, 0])
+    prices["timestamp"] = prices["timestamp"].dt.tz_localize("UTC")
+    with pytest.raises(ValueError, match="timezone"):
+        run_backtest(prices, FREE)
+
+
+def test_sharpe_uses_only_the_returns_between_bars():
+    equity = pd.Series([1_000.0, 1_000.0, 1_100.0])
+    metrics = run_backtest(bars([100, 100, 110], [1, 0, 0]), FREE).metrics
+    returns = equity.pct_change().dropna()
+    expected = returns.mean() / returns.std() * FREE.periods_per_year**0.5
+    assert metrics.sharpe == pytest.approx(expected)
 
 
 def test_crossover_signals_mark_each_cross_once():

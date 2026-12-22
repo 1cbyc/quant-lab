@@ -40,6 +40,13 @@ checks =
       rejects "lookahead: trade is not after its signal" [buy { signalTimestamp = Just (timestamp buy) }])
   , ("rejects trades out of order",
       rejects "trade out of time order" [buy, sell { timestamp = "2025-01-01T09:00:00" }])
+  , ("remembers the time of a rejected trade",
+      problems [buy { price = 0 }, sell { timestamp = "2025-01-01T09:00:00", side = "BUY" }]
+        == ["invalid price", "trade out of time order"])
+  , ("rejects a trade value that overflows",
+      rejects "invalid trade value" [buy { price = 1.0e308 }])
+  , ("rejects a sell whose fee cannot be paid",
+      rejects "insufficient cash for sell fee" [buy, sell { fee = Just 10001 }])
   , ("charges fees to cash",
       cash (finalPortfolio (validateTrades defaultRiskConfig [buy { fee = Just 5 }])) == 8995)
   , ("counts a trade with several problems once",

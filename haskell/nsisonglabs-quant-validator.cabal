@@ -5,7 +5,7 @@ synopsis:           Trade validation for Quant Lab
 author:             Isaac Emmanuel
 maintainer:         ei@nsisong.com
 copyright:          2025-2026 Isaac Emmanuel
-license:            NONE
+license:            LicenseRef-Nsisong-Source-Available-1.1
 build-type:         Simple
 
 common shared

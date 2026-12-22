@@ -80,10 +80,15 @@ def run_backtest(signals, config=BacktestConfig()):
         raise ValueError("cannot backtest an empty price series")
     if signals["symbol"].nunique() != 1:
         raise ValueError("backtest expects a single symbol")
-    if not signals["timestamp"].is_monotonic_increasing:
-        raise ValueError("prices must be in time order")
-    if not (signals["price"] > 0).all():
-        raise ValueError("prices must be positive")
+    if signals["timestamp"].dt.tz is not None:
+        raise ValueError("timestamps must be utc without a timezone")
+    if not (
+        signals["timestamp"].is_monotonic_increasing
+        and signals["timestamp"].is_unique
+    ):
+        raise ValueError("prices must be in time order without repeated timestamps")
+    if not ((signals["price"] > 0) & (signals["price"] < math.inf)).all():
+        raise ValueError("prices must be positive and finite")
 
     symbol = signals["symbol"].iloc[0]
     cash = config.initial_capital
@@ -133,9 +138,6 @@ def run_backtest(signals, config=BacktestConfig()):
             "benchmark": benchmark_equity(signals["price"], config).to_numpy(),
         }
     )
-    with_start = pd.concat(
-        [pd.Series([config.initial_capital]), curve["equity"]], ignore_index=True
-    )
     metrics = BacktestMetrics(
         symbol=symbol,
         initial_capital=config.initial_capital,
@@ -146,8 +148,8 @@ def run_backtest(signals, config=BacktestConfig()):
         benchmark_return=float(
             curve["benchmark"].iloc[-1] / config.initial_capital - 1
         ),
-        max_drawdown=max_drawdown(with_start),
-        sharpe=sharpe_ratio(with_start, config.periods_per_year),
+        max_drawdown=max_drawdown(curve["equity"]),
+        sharpe=sharpe_ratio(curve["equity"], config.periods_per_year),
         trade_count=len(trades),
         total_fees=float(total_fees),
     )

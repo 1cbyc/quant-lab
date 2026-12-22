@@ -67,6 +67,15 @@ function number(row: Row, key: string): number {
   return parsed;
 }
 
+function timestamp(row: Row, key: string): string {
+  const value = text(row, key);
+  const pattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/;
+  if (!pattern.test(value) || Number.isNaN(Date.parse(`${value}Z`))) {
+    throw new Error(`"${key}" is not a timestamp`);
+  }
+  return value;
+}
+
 export function parseMetrics(value: unknown): Metrics {
   if (!isRow(value)) {
     throw new Error('metrics are not an object');
@@ -88,7 +97,7 @@ export function parseMetrics(value: unknown): Metrics {
 
 export function parseEquityPoint(row: Row): EquityPoint {
   return {
-    timestamp: text(row, 'timestamp'),
+    timestamp: timestamp(row, 'timestamp'),
     equity: number(row, 'equity'),
     benchmark: number(row, 'benchmark'),
   };
@@ -101,7 +110,7 @@ export function parseTrade(row: Row): Trade {
   }
   return {
     id: number(row, 'id'),
-    timestamp: text(row, 'timestamp'),
+    timestamp: timestamp(row, 'timestamp'),
     price: number(row, 'price'),
     quantity: number(row, 'quantity'),
     side,

@@ -102,13 +102,12 @@ validateTrades config trades = Report
 
 step :: RiskConfig -> Progress -> Trade -> Progress
 step config progress trade
-  | null problems = progress
-      { current = applyTrade trade (current progress)
-      , lastTime = parseTimestamp (timestamp trade)
-      }
-  | otherwise = progress
+  | null problems = advanced { current = applyTrade trade (current progress) }
+  | otherwise = advanced
       { rejections = (tradeId trade, problems) : rejections progress }
   where
+    advanced = progress
+      { lastTime = max (lastTime progress) (parseTimestamp (timestamp trade)) }
     fieldProblems = checkFields trade
     problems
       | null fieldProblems =
@@ -119,6 +118,7 @@ checkFields :: Trade -> [String]
 checkFields trade = concat
   [ [ "invalid price" | not (isFinite (price trade)) || price trade <= 0 ]
   , [ "invalid quantity" | quantity trade <= 0 ]
+  , [ "invalid trade value" | isFinite (price trade), not (isFinite (tradeValue trade)) ]
   , [ "invalid side" | side trade `notElem` ["BUY", "SELL"] ]
   , [ "invalid fee" | not (isFinite (tradeFee trade)) || tradeFee trade < 0 ]
   , [ "invalid timestamp" | isNothing (parseTimestamp (timestamp trade)) ]
@@ -143,8 +143,11 @@ checkRisk config portfolio trade
       , [ "insufficient cash for buy"
         | tradeValue trade + tradeFee trade > cash portfolio ]
       ]
-  | otherwise =
-      [ "insufficient position for sell" | held < quantity trade ]
+  | otherwise = concat
+      [ [ "insufficient position for sell" | held < quantity trade ]
+      , [ "insufficient cash for sell fee"
+        | tradeFee trade > cash portfolio + tradeValue trade ]
+      ]
   where
     held = Map.findWithDefault 0 (symbol trade) (positions portfolio)
 
